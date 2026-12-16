@@ -206,8 +206,8 @@ public class PolygonDrawer {
 
         IntBuffer framebufferSize = BufferUtils.createIntBuffer(2);
         nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
-        width = framebufferSize.get(0);
-        height = framebufferSize.get(1);
+        fbWidth = framebufferSize.get(0);
+        fbHeight = framebufferSize.get(1);
 
         glfwMakeContextCurrent(window);
         glfwSwapInterval(0);

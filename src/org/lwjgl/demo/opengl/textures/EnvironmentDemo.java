@@ -127,8 +127,8 @@ public class EnvironmentDemo {
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
             nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
-            width = framebufferSize.get(0);
-            height = framebufferSize.get(1);
+            fbWidth = framebufferSize.get(0);
+            fbHeight = framebufferSize.get(1);
         }
 
         caps = GL.createCapabilities();

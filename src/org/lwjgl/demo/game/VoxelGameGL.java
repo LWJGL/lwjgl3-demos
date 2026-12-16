@@ -3148,6 +3148,7 @@ public class VoxelGameGL {
     private void runUpdateAndRenderLoop() {
         glfwMakeContextCurrent(window);
         GL.setCapabilities(caps);
+        glViewport(0, 0, width, height);
         long lastTime = System.nanoTime();
         while (!glfwWindowShouldClose(window)) {
             /*
