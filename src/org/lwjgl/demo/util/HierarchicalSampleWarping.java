@@ -4,8 +4,8 @@
  */
 package org.lwjgl.demo.util;
 
-import org.joml.Vector2f;
-import org.joml.Vector2i;
+import org.joml2.Float2;
+import org.joml2.Int2;
 
 /**
  * Implements hierarchical sample warping as first proposed in the paper
@@ -35,8 +35,9 @@ public class HierarchicalSampleWarping {
     return v < edge ? 0 : 1;
   }
 
-  public static Vector2i sample(float[][] levels, Vector2f u, float[] pdf) {
+  public static Int2 sample(float[][] levels, Float2[] u, float[] pdf) {
     int x = 0, y = 0;
+    float ux = u[0].x(), uy = u[0].y();
     pdf[0] = 1.0f;
     for (int lod = 0; lod < levels.length; lod++) {
       // here, lod=0 is the _highest_ lod level (with the smallest image dimension)
@@ -46,17 +47,18 @@ public class HierarchicalSampleWarping {
       float s2 = levels[lod][idx(x  ,y+1,lod)], s3 = levels[lod][idx(x+1,y+1,lod)];
       float left = s0 + s2, right = s1 + s3;
       float pLeft = left / (left + right);
-      float uxFactor = step(pLeft, u.x);
+      float uxFactor = step(pLeft, ux);
       float pLower = mix(s0 / left, s1 / right, uxFactor);
-      float uyFactor = step(pLower, u.y);
+      float uyFactor = step(pLower, uy);
       float uxDen = mix(pLeft, 1.0f - pLeft, uxFactor);
       float uyDen = mix(pLower, 1.0f - pLower, uyFactor);
-      u.x = mix(u.x, u.x - pLeft, uxFactor) / uxDen;
-      u.y = mix(u.y, u.y - pLower, uyFactor) / uyDen;
+      ux = mix(ux, ux - pLeft, uxFactor) / uxDen;
+      uy = mix(uy, uy - pLower, uyFactor) / uyDen;
       pdf[0] *= uxDen * uyDen;
       if (uxFactor == 1) x++;
       if (uyFactor == 1) y++;
     }
-    return new Vector2i(x, y);
+    u[0] = new Float2(ux, uy);
+    return new Int2(x, y);
   }
 }

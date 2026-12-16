@@ -14,10 +14,10 @@ import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.opengl.NVDrawTexture;
 import org.lwjgl.system.*;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -92,16 +92,15 @@ public class TransformFeedbackDemo {
     long lastTime;
 
     float cameraRadius = 9.0f;
-    Matrix4x3f modelMatrix = new Matrix4x3f();
-    Matrix4f projMatrix = new Matrix4f();
-    Matrix4x3f viewMatrix = new Matrix4x3f();
-    Matrix4x3f modelViewMatrix = new Matrix4x3f();
-    Matrix3f normalMatrix = new Matrix3f();
-    Matrix4f invProjMatrix = new Matrix4f();
-    Vector3f tmpVector = new Vector3f();
-    Vector3f cameraPosition = new Vector3f();
-    Vector3f cameraLookAt = new Vector3f(0.0f, 0.0f, 0.0f);
-    Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    Float3x4 modelMatrix = new Float3x4();
+    Float4x4 projMatrix = new Float4x4();
+    Float3x4 viewMatrix = new Float3x4();
+    Float3x4 modelViewMatrix = new Float3x4();
+    Float3x3 normalMatrix = new Float3x3();
+    Float4x4 invProjMatrix = new Float4x4();
+    Float3 cameraPosition = new Float3();
+    Float3 cameraLookAt = new Float3(0.0f, 0.0f, 0.0f);
+    Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLFWErrorCallback errCallback;
@@ -445,17 +444,17 @@ public class TransformFeedbackDemo {
         }
 
         /* Rotate camera about Y axis. */
-        cameraPosition.set((float) sin(-currRotationAboutY) * cameraRadius, 5.0f, (float) cos(-currRotationAboutY)
+        cameraPosition = new Float3((float) sin(-currRotationAboutY) * cameraRadius, 5.0f, (float) cos(-currRotationAboutY)
                 * cameraRadius);
-        projMatrix.setPerspective((float) Math.toRadians(30.0f), (float) width / height, 0.01f, 100.0f);
-        projMatrix.invertPerspective(invProjMatrix);
-        viewMatrix.setLookAt(cameraPosition, cameraLookAt, cameraUp);
+        projMatrix = Float4x4.makePerspective((float) Math.toRadians(30.0f), (float) width / height, 0.01f, 100.0f);
+        invProjMatrix = projMatrix.invertPerspective();
+        viewMatrix = Float3x4.makeLookAt(cameraPosition, cameraLookAt, cameraUp);
 
         long thisTime = System.nanoTime();
         elapsedTime = (thisTime - lastTime) / 1E9f;
 
         if (resetFramebuffer) {
-            projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
+            projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
             resizeFramebufferTexture();
             resetFramebuffer = false;
         }
@@ -477,8 +476,8 @@ public class TransformFeedbackDemo {
         glUseProgram(feedbackProgram);
 
         /* Upload model-independent matrices */
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.get4x4(matrixBuffer));
-        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.get(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
+        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
 
         /* Bind buffer into which to transform the vertices */
         glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, this.ssbo);
@@ -486,25 +485,27 @@ public class TransformFeedbackDemo {
         glBindVertexArray(vaoScene);
         /* Draw first sphere in the center */
         {
-            modelMatrix.identity().rotateY(elapsedTime);
+            modelMatrix = Float3x4.makeRotationY(elapsedTime);
             /* Compute normal matrix */
-            viewMatrix.mul(modelMatrix, modelViewMatrix).normal(normalMatrix);
+            modelViewMatrix = viewMatrix.mul(modelMatrix);
+            normalMatrix = modelViewMatrix.normal();
             /* Update matrices in shader */
-            glUniformMatrix4fv(modelMatrixUniform, false, modelMatrix.get4x4(matrixBuffer));
-            glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.get(matrixBuffer));
+            glUniformMatrix4fv(modelMatrixUniform, false, modelMatrix.storeCM4x4(matrixBuffer));
+            glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.storeCM(matrixBuffer));
             glDrawArrays(GL_TRIANGLES, 0, mesh.numVertices);
         }
         /* Draw second sphere orbiting the first. The second sphere also periodically scales along the Y axis */
         {
-            modelMatrix.rotationY(elapsedTime)
+            modelMatrix = Float3x4.makeRotationY(elapsedTime)
                        .translate(2.0f, 0.0f, 0.0f)
                        .scale(0.2f)
                        .scale(1.0f, (float) Math.abs(Math.sin(elapsedTime)), 1.0f);
             /* Compute normal matrix */
-            viewMatrix.mul(modelMatrix, modelViewMatrix).normal(normalMatrix);
+            modelViewMatrix = viewMatrix.mul(modelMatrix);
+            normalMatrix = modelViewMatrix.normal();
             /* Update matrices in shader */
-            glUniformMatrix4fv(modelMatrixUniform, false, modelMatrix.get4x4(matrixBuffer));
-            glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.get(matrixBuffer));
+            glUniformMatrix4fv(modelMatrixUniform, false, modelMatrix.storeCM4x4(matrixBuffer));
+            glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.storeCM(matrixBuffer));
             glDrawArrays(GL_TRIANGLES, 0, mesh.numVertices);
         }
         glBindVertexArray(0);
@@ -521,14 +522,14 @@ public class TransformFeedbackDemo {
         glUseProgram(computeProgram);
 
         /* Set viewing frustum corner rays in shader */
-        invProjMatrix.transformProject(tmpVector.set(-1, -1, 0));
-        glUniform3f(ray00Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invProjMatrix.transformProject(tmpVector.set(-1, 1, 0));
-        glUniform3f(ray01Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invProjMatrix.transformProject(tmpVector.set(1, -1, 0));
-        glUniform3f(ray10Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invProjMatrix.transformProject(tmpVector.set(1, 1, 0));
-        glUniform3f(ray11Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
+        Float3 ray = invProjMatrix.transformProject(-1, -1, 0);
+        glUniform3f(ray00Uniform, ray.x(), ray.y(), ray.z());
+        ray = invProjMatrix.transformProject(-1, 1, 0);
+        glUniform3f(ray01Uniform, ray.x(), ray.y(), ray.z());
+        ray = invProjMatrix.transformProject(1, -1, 0);
+        glUniform3f(ray10Uniform, ray.x(), ray.y(), ray.z());
+        ray = invProjMatrix.transformProject(1, 1, 0);
+        glUniform3f(ray11Uniform, ray.x(), ray.y(), ray.z());
 
         /* Bind the SSBO containing our feedback triangles */
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, trianglesSsboBinding, ssbo);

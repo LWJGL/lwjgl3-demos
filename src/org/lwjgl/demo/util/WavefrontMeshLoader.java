@@ -17,7 +17,7 @@ import java.util.zip.ZipInputStream;
 
 import org.lwjgl.BufferUtils;
 
-import org.joml.Vector3f;
+import org.joml2.Float3;
 
 /**
  * A simple Wavefront obj file loader.
@@ -46,8 +46,8 @@ public class WavefrontMeshLoader {
         public String name;
         public int first;
         public int count;
-        public Vector3f min = new Vector3f(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE);
-        public Vector3f max = new Vector3f(Float.MIN_VALUE, Float.MIN_VALUE, Float.MIN_VALUE);
+        public Float3 min = new Float3(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE);
+        public Float3 max = new Float3(Float.MIN_VALUE, Float.MIN_VALUE, Float.MIN_VALUE);
 
         public String toString() {
             return name + "(" + min + " " + max + ")";
@@ -125,7 +125,6 @@ public class WavefrontMeshLoader {
         BufferedReader reader = new BufferedReader(new InputStreamReader(new ByteArrayInputStream(arr)));
         String line;
         int faceIndex = 0;
-        Vector3f tmp = new Vector3f();
         while ((line = reader.readLine()) != null) {
             if (line.startsWith("o ")) {
                 String name = line.substring(2);
@@ -165,10 +164,10 @@ public class WavefrontMeshLoader {
                 maxX = maxX > ver1X ? maxX : ver1X;
                 maxY = maxY > ver1Y ? maxY : ver1Y;
                 maxZ = maxZ > ver1Z ? maxZ : ver1Z;
-                tmp.set(ver1X, ver1Y, ver1Z);
                 if (object != null) {
-                    object.min.min(tmp);
-                    object.max.max(tmp);
+                    Float3 ver1 = new Float3(ver1X, ver1Y, ver1Z);
+                    object.min = object.min.min(ver1);
+                    object.max = object.max.max(ver1);
                 }
                 float ver2X = positions.get(3 * (v2 - 1) + 0);
                 float ver2Y = positions.get(3 * (v2 - 1) + 1);
@@ -179,10 +178,10 @@ public class WavefrontMeshLoader {
                 maxX = maxX > ver2X ? maxX : ver2X;
                 maxY = maxY > ver2Y ? maxY : ver2Y;
                 maxZ = maxZ > ver2Z ? maxZ : ver2Z;
-                tmp.set(ver2X, ver2Y, ver2Z);
                 if (object != null) {
-                    object.min.min(tmp);
-                    object.max.max(tmp);
+                    Float3 ver2 = new Float3(ver2X, ver2Y, ver2Z);
+                    object.min = object.min.min(ver2);
+                    object.max = object.max.max(ver2);
                 }
                 float ver3X = positions.get(3 * (v3 - 1) + 0);
                 float ver3Y = positions.get(3 * (v3 - 1) + 1);
@@ -193,10 +192,10 @@ public class WavefrontMeshLoader {
                 maxX = maxX > ver3X ? maxX : ver3X;
                 maxY = maxY > ver3Y ? maxY : ver3Y;
                 maxZ = maxZ > ver3Z ? maxZ : ver3Z;
-                tmp.set(ver3X, ver3Y, ver3Z);
                 if (object != null) {
-                    object.min.min(tmp);
-                    object.max.max(tmp);
+                    Float3 ver3 = new Float3(ver3X, ver3Y, ver3Z);
+                    object.min = object.min.min(ver3);
+                    object.max = object.max.max(ver3);
                 }
                 positionData.put(ver1X).put(ver1Y).put(ver1Z);
                 if (fourComponentPosition) {

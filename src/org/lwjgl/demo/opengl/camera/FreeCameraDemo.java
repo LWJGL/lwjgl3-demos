@@ -15,7 +15,7 @@ import static org.lwjgl.system.MemoryUtil.*;
 import java.lang.Math;
 import java.nio.IntBuffer;
 
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryStack;
 
@@ -31,9 +31,8 @@ public class FreeCameraDemo {
     private double mouseX, mouseY;
     private boolean viewing;
 
-    private final Matrix4f mat = new Matrix4f();
-    private final Quaternionf orientation = new Quaternionf();
-    private final Vector3f position = new Vector3f(0, 2, 5).negate();
+    private FloatQuat orientation = new FloatQuat();
+    private Float3 position = new Float3(0, 2, 5).negate();
     private boolean[] keyDown = new boolean[GLFW_KEY_LAST + 1];
 
     private int grid;
@@ -65,7 +64,7 @@ public class FreeCameraDemo {
             if (viewing) {
                 float deltaX = (float) (xpos - mouseX);
                 float deltaY = (float) (ypos - mouseY);
-                orientation.rotateLocalX(deltaY * 0.01f).rotateLocalY(deltaX * 0.01f);
+                orientation = orientation.preRotateX(deltaY * 0.01f).preRotateY(deltaX * 0.01f);
             }
             mouseX = xpos;
             mouseY = ypos;
@@ -108,14 +107,14 @@ public class FreeCameraDemo {
             float dt = (thisTime - lastTime) * 1E-9f;
             lastTime = thisTime;
             try (MemoryStack stack = stackPush()) {
-                glUniformMatrix4fvARB(gridProgramMatLocation, false, updateMatrices(dt).get(stack.mallocFloat(16)));
+                glUniformMatrix4fvARB(gridProgramMatLocation, false, updateMatrices(dt).storeCM(stack.mallocFloat(16)));
             }
             glCallList(grid);
             glfwSwapBuffers(window);
         }
     }
 
-    private Matrix4f updateMatrices(float dt) {
+    private Float4x4 updateMatrices(float dt) {
         float rotateZ = 0f;
         float speed = 2f;
         if (keyDown[GLFW_KEY_LEFT_SHIFT])
@@ -125,11 +124,11 @@ public class FreeCameraDemo {
         if (keyDown[GLFW_KEY_E])
             rotateZ += 1f;
         if (keyDown[GLFW_KEY_W])
-            position.add(orientation.positiveZ(new Vector3f()).mul(dt * speed));
-        orientation.rotateLocalZ(rotateZ * dt * speed);
-        return mat.setPerspective((float) Math.toRadians(60), (float) width / height, 0.1f, 1000.0f)
-                  .rotate(orientation)
-                  .translate(position);
+            position = position.add(orientation.invPositiveZ().mul(dt * speed));
+        orientation = orientation.preRotateZ(rotateZ * dt * speed);
+        return Float4x4.makePerspective((float) Math.toRadians(60), (float) width / height, 0.1f, 1000.0f)
+                       .rotateQuat(orientation)
+                       .translate(position);
     }
 
     private void createGridProgram() {

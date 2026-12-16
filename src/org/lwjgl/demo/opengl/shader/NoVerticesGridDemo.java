@@ -11,7 +11,7 @@ import static org.lwjgl.opengl.GL20.*;
 import static org.lwjgl.system.MemoryUtil.*;
 import java.io.IOException;
 import java.nio.*;
-import org.joml.Matrix4f;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.glfw.GLFWFramebufferSizeCallback;
@@ -43,7 +43,7 @@ public class NoVerticesGridDemo {
     Callback debugProc;
 
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
-    Matrix4f transform = new Matrix4f();
+    Float4x4 transform = new Float4x4();
     int sizeX = 10;
     int sizeY = 10;
 
@@ -169,11 +169,11 @@ public class NoVerticesGridDemo {
         lastTime = thisTime;
 
         // Build some transformation matrix
-        transform.setPerspective((float) Math.toRadians(45.0f), (float)width/height, 0.1f, 100.0f)
-                 .lookAt(0, 1, 2, 0, 0, 0, 0, 1, 0)
-                 .rotateY(angle * (float) Math.toRadians(30)); // 30 degrees per second
+        transform = Float4x4.makePerspective((float) Math.toRadians(45.0f), (float)width/height, 0.1f, 100.0f)
+                            .lookAt(0, 1, 2, 0, 0, 0, 0, 1, 0)
+                            .rotateY(angle * (float) Math.toRadians(30)); // 30 degrees per second
         // and upload it to the shader
-        glUniformMatrix4fv(transformUniform, false, transform.get(matrixBuffer));
+        glUniformMatrix4fv(transformUniform, false, transform.storeCM(matrixBuffer));
         glUniform2i(sizeUniform, sizeX, sizeY);
 
         glDrawArrays(GL_TRIANGLES, 0, 6 * sizeX * sizeY);

@@ -14,7 +14,8 @@ import java.io.*;
 import java.lang.Math;
 import java.nio.*;
 import java.util.*;
-import org.joml.*;
+import org.lwjgl.demo.util.SimplexNoise;
+import org.joml2.*;
 import org.lwjgl.demo.util.*;
 import org.lwjgl.demo.util.KDTreei.Voxel;
 import org.lwjgl.glfw.*;
@@ -60,16 +61,14 @@ public class CubeTraceMerged {
     private float mouseX, mouseY;
     private boolean leftMouseDown;
     private boolean[] keydown = new boolean[GLFW.GLFW_KEY_LAST + 1];
-    private Matrix4d projMatrix = new Matrix4d();
-    private Matrix4d viewMatrix = new Matrix4d();
-    private Matrix4d viewProjMatrix = new Matrix4d();
-    private Matrix4d prevViewProjMatrix = new Matrix4d();
-    private Matrix4d invViewProjMatrix = new Matrix4d();
-    private Vector3d tmpVector = new Vector3d(), tmpVector2 = new Vector3d();
-    private Vector3d cameraPosition = new Vector3d(levelWidth * 0.3f * scale, levelHeight * 0.4f * scale,
+    private Double4x4 projMatrix = new Double4x4();
+    private Double4x4 viewMatrix = new Double4x4();
+    private Double4x4 viewProjMatrix = new Double4x4();
+    private Double4x4 prevViewProjMatrix = new Double4x4();
+    private Double4x4 invViewProjMatrix = new Double4x4();
+    private Double3 cameraPosition = new Double3(levelWidth * 0.3f * scale, levelHeight * 0.4f * scale,
             levelDepth * 0.5f * scale);
-    private Vector3d cameraLookDir = new Vector3d(0, -0.1f, 1).normalize();
-    private Quaterniond quaternion = new Quaterniond();
+    private Double3 cameraLookDir = new Double3(0, -0.1f, 1).normalize();
     private KDTreei<KDTreei.Voxel> root;
     private GLFWErrorCallback errCallback;
     private GLFWKeyCallback keyCallback;
@@ -84,8 +83,8 @@ public class CubeTraceMerged {
     private List<KDTreei.Voxel> voxels;
 
     {
-        cameraPosition.set(2.033E+2f, 4.511E+0f, 1.232E+2f);
-        cameraLookDir.set(-1.504E-1f, 4.513E-2f, 9.876E-1f);
+        cameraPosition = new Double3(2.033E+2f, 4.511E+0f, 1.232E+2f);
+        cameraLookDir = new Double3(-1.504E-1f, 4.513E-2f, 9.876E-1f);
     }
 
     private void init() throws IOException {
@@ -133,9 +132,9 @@ public class CubeTraceMerged {
                 if (leftMouseDown) {
                     float deltaX = (float) x - CubeTraceMerged.this.mouseX;
                     float deltaY = (float) y - CubeTraceMerged.this.mouseY;
-                    cameraLookDir
-                            .rotate(quaternion.identity().rotateAxis(-deltaY * 0.002f, viewMatrix.positiveX(tmpVector))
-                                    .rotateAxis(-deltaX * 0.002f, viewMatrix.positiveY(tmpVector)));
+                    cameraLookDir = cameraLookDir
+                            .rotate(DoubleQuat.makeRotationAxis(-deltaY * 0.002f, viewMatrix.invPositiveX())
+                                    .rotateAxis(-deltaX * 0.002f, viewMatrix.invPositiveY()));
                 }
                 CubeTraceMerged.this.mouseX = (float) x;
                 CubeTraceMerged.this.mouseY = (float) y;
@@ -430,43 +429,44 @@ public class CubeTraceMerged {
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor = 20.0f;
         if (keydown[GLFW_KEY_W])
-            cameraPosition.sub(viewMatrix.positiveZ(tmpVector).mul(dt * factor));
+            cameraPosition = cameraPosition.sub(viewMatrix.invPositiveZ().mul(dt * factor));
         if (keydown[GLFW_KEY_S])
-            cameraPosition.add(viewMatrix.positiveZ(tmpVector).mul(dt * factor));
+            cameraPosition = cameraPosition.add(viewMatrix.invPositiveZ().mul(dt * factor));
         if (keydown[GLFW_KEY_A])
-            cameraPosition.sub(viewMatrix.positiveX(tmpVector).mul(dt * factor));
+            cameraPosition = cameraPosition.sub(viewMatrix.invPositiveX().mul(dt * factor));
         if (keydown[GLFW_KEY_D])
-            cameraPosition.add(viewMatrix.positiveX(tmpVector).mul(dt * factor));
+            cameraPosition = cameraPosition.add(viewMatrix.invPositiveX().mul(dt * factor));
         if (keydown[GLFW_KEY_LEFT_CONTROL])
-            cameraPosition.sub(tmpVector.set(0, 1, 0).mul(dt * factor));
+            cameraPosition = cameraPosition.sub(new Double3(0, 1, 0).mul(dt * factor));
         if (keydown[GLFW_KEY_SPACE])
-            cameraPosition.add(tmpVector.set(0, 1, 0).mul(dt * factor));
-        projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 1f, 1000.0f);
-        viewMatrix.setLookAt(cameraPosition, tmpVector.set(cameraPosition).add(cameraLookDir), tmpVector2.set(0, 1, 0));
-        viewProjMatrix.set(projMatrix).mul(viewMatrix).invert(invViewProjMatrix);
+            cameraPosition = cameraPosition.add(new Double3(0, 1, 0).mul(dt * factor));
+        projMatrix = Double4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 1f, 1000.0f);
+        viewMatrix = Double4x4.makeLookAt(cameraPosition, cameraPosition.add(cameraLookDir), new Double3(0, 1, 0));
+        viewProjMatrix = projMatrix.mul(viewMatrix);
+        invViewProjMatrix = viewProjMatrix.invert();
         /* Determine camera node */
         cameraNode = root.findNode(cameraPosition);
     }
 
     private void trace(float elapsedSeconds) {
         glUseProgram(finalGatherProgram);
-        viewMatrix.originAffine(cameraPosition);
+        cameraPosition = viewMatrix.originAffine();
         glUniform1ui(startNodeIdxUniform, cameraNode.index);
         glUniform1f(finalGatherTimeUniform, elapsedSeconds);
         glUniform2i(cbwidthUniform, cbWidth, cbWidth);
         glUniform2i(offUniform, samplePattern[cbPixel << 1], samplePattern[(cbPixel << 1) + 1]);
         cbPixel = (cbPixel + 1) % (cbWidth * cbWidth);
-        glUniform3f(camUniform, (float) cameraPosition.x, (float) cameraPosition.y, (float) cameraPosition.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, -1, -1)).sub(cameraPosition);
-        glUniform3f(camUniform + 1, (float) tmpVector.x, (float) tmpVector.y, (float) tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, 1, -1)).sub(cameraPosition);
-        glUniform3f(camUniform + 2, (float) tmpVector.x, (float) tmpVector.y, (float) tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, -1, -1)).sub(cameraPosition);
-        glUniform3f(camUniform + 3, (float) tmpVector.x, (float) tmpVector.y, (float) tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, 1, -1)).sub(cameraPosition);
-        glUniform3f(camUniform + 4, (float) tmpVector.x, (float) tmpVector.y, (float) tmpVector.z);
+        glUniform3f(camUniform, (float) cameraPosition.x(), (float) cameraPosition.y(), (float) cameraPosition.z());
+        Double3 dir = invViewProjMatrix.transformProject(-1, -1, -1).sub(cameraPosition);
+        glUniform3f(camUniform + 1, (float) dir.x(), (float) dir.y(), (float) dir.z());
+        dir = invViewProjMatrix.transformProject(-1, 1, -1).sub(cameraPosition);
+        glUniform3f(camUniform + 2, (float) dir.x(), (float) dir.y(), (float) dir.z());
+        dir = invViewProjMatrix.transformProject(1, -1, -1).sub(cameraPosition);
+        glUniform3f(camUniform + 3, (float) dir.x(), (float) dir.y(), (float) dir.z());
+        dir = invViewProjMatrix.transformProject(1, 1, -1).sub(cameraPosition);
+        glUniform3f(camUniform + 4, (float) dir.x(), (float) dir.y(), (float) dir.z());
         try (MemoryStack frame = MemoryStack.stackPush()) {
-            glUniformMatrix4fv(prevVPUniform, false, prevViewProjMatrix.get(frame.mallocFloat(16)));
+            glUniformMatrix4fv(prevVPUniform, false, prevViewProjMatrix.storeCM(frame.mallocFloat(16)));
         }
         glBindImageTexture(0, pttex, 0, false, 0, GL_WRITE_ONLY, GL_RGBA8);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, nodesSsbo);

@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-import org.joml.Vector3f;
+import org.joml2.Float3;
 
 /**
  * A very nice and actually working KD-tree implementation taken from the <a href=
@@ -86,8 +86,8 @@ public class KDTree {
     }
 
     public static class Ray {
-        public Vector3f org;
-        public Vector3f dir;
+        public Float3 org;
+        public Float3 dir;
         public float t;
         public Object hit;
         public float u;
@@ -100,68 +100,64 @@ public class KDTree {
         }
 
         public Ray(Ray ray) {
-            this.org = new Vector3f(ray.org);
-            this.dir = new Vector3f(ray.dir);
+            this.org = ray.org;
+            this.dir = ray.dir;
         }
     }
 
-    private static float Vector3f_get(Vector3f v, int dim) {
+    private static float Float3_get(Float3 v, int dim) {
         switch (dim) {
         case 0:
-            return v.x;
+            return v.x();
         case 1:
-            return v.y;
+            return v.y();
         case 2:
-            return v.z;
+            return v.z();
         default:
             throw new IllegalArgumentException();
         }
     }
 
-    private static int Vector3f_maxDimension(Vector3f v) {
-        if (Math.abs(v.x) >= Math.abs(v.y) && Math.abs(v.x) >= Math.abs(v.z)) {
+    private static int Float3_maxDimension(Float3 v) {
+        if (Math.abs(v.x()) >= Math.abs(v.y()) && Math.abs(v.x()) >= Math.abs(v.z())) {
             return 0;
-        } else if (Math.abs(v.y) >= Math.abs(v.z)) {
+        } else if (Math.abs(v.y()) >= Math.abs(v.z())) {
             return 1;
         }
         return 2;
     }
 
-    private static Vector3f Vector3f_set(Vector3f v, int dim, float splitPlane) {
+    private static Float3 Float3_with(Float3 v, int dim, float splitPlane) {
         switch (dim) {
         case 0:
-            v.x = splitPlane;
-            break;
+            return v.withX(splitPlane);
         case 1:
-            v.y = splitPlane;
-            break;
+            return v.withY(splitPlane);
         case 2:
-            v.z = splitPlane;
-            break;
+            return v.withZ(splitPlane);
         default:
             throw new IllegalArgumentException();
         }
-        return v;
     }
 
     public static class Box {
-        public Vector3f min;
-        public Vector3f max;
+        public Float3 min;
+        public Float3 max;
 
         public Box() {
         }
 
         public Box(Box bbox) {
-            this.min = new Vector3f(bbox.min);
-            this.max = new Vector3f(bbox.max);
+            this.min = bbox.min;
+            this.max = bbox.max;
         }
 
         public void setMax(Axis splitAxis, float splitPlane) {
-            Vector3f_set(max, splitAxis.dim, splitPlane);
+            max = Float3_with(max, splitAxis.dim, splitPlane);
         }
 
         public void setMin(Axis splitAxis, float splitPlane) {
-            Vector3f_set(min, splitAxis.dim, splitPlane);
+            min = Float3_with(min, splitAxis.dim, splitPlane);
         }
 
         public boolean intersectsWithBox(Box box) {
@@ -170,23 +166,23 @@ public class KDTree {
             }
 
             // Use up to 6 separating planes
-            if (max.x < box.min.x) {
+            if (max.x() < box.min.x()) {
                 return false;
             }
-            if (max.y < box.min.y) {
+            if (max.y() < box.min.y()) {
                 return false;
             }
-            if (max.z < box.min.z) {
+            if (max.z() < box.min.z()) {
                 return false;
             }
 
-            if (min.x > box.max.x) {
+            if (min.x() > box.max.x()) {
                 return false;
             }
-            if (min.y > box.max.y) {
+            if (min.y() > box.max.y()) {
                 return false;
             }
-            if (min.z > box.max.z) {
+            if (min.z() > box.max.z()) {
                 return false;
             }
 
@@ -196,17 +192,17 @@ public class KDTree {
     }
 
     public static class Triangle {
-        public Vector3f v0;
-        public Vector3f v1;
-        public Vector3f v2;
+        public Float3 v0;
+        public Float3 v1;
+        public Float3 v2;
         public Box bounds;
 
         public Box getBounds() {
             if (bounds != null)
                 return bounds;
             bounds = new Box();
-            bounds.min = new Vector3f(v0).min(v1).min(v2);
-            bounds.max = new Vector3f(v0).max(v1).max(v2);
+            bounds.min = v0.min(v1).min(v2);
+            bounds.max = v0.max(v1).max(v2);
             return bounds;
         }
     }
@@ -308,12 +304,12 @@ public class KDTree {
                      */
                     r = r.right;
                 } else {
-                    if (r.splitPlane < Vector3f_get(boundingBox.min, r.splitAxis.dim)) {
+                    if (r.splitPlane < Float3_get(boundingBox.min, r.splitAxis.dim)) {
                         /*
                          * The split plane is below our AABB min point. So, choose the right/positive child.
                          */
                         r = r.right;
-                    } else if (r.splitPlane > Vector3f_get(boundingBox.max, r.splitAxis.dim)) {
+                    } else if (r.splitPlane > Float3_get(boundingBox.max, r.splitAxis.dim)) {
                         /*
                          * The split plane is above our AABB max point. So, choose the left/negative child.
                          */
@@ -430,12 +426,12 @@ public class KDTree {
                 Box box = node.triangles.get(i).getBounds();
 
                 // if Triangle lies completly on the right side
-                if (Vector3f_get(box.min, node.splitAxis.dim) >= node.splitPlane) {
+                if (Float3_get(box.min, node.splitAxis.dim) >= node.splitPlane) {
                     node.right.triangles.add(node.triangles.get(i));
 
                     // if Triangle lies completly on the left side
                 } else {
-                    if (Vector3f_get(box.max, node.splitAxis.dim) <= node.splitPlane) {
+                    if (Float3_get(box.max, node.splitAxis.dim) <= node.splitPlane) {
                         node.left.triangles.add(node.triangles.get(i));
 
                         // for the rest of cases we just put the Triangle in both subtrees
@@ -475,7 +471,7 @@ public class KDTree {
             float avg = 0.0f;
             for (int i = 0; i < node.triangles.size(); i++) {
                 Box bounds = node.triangles.get(i).getBounds();
-                avg += (Vector3f_get(bounds.min, node.splitAxis.dim) + Vector3f_get(bounds.max, node.splitAxis.dim)) * 0.5f;
+                avg += (Float3_get(bounds.min, node.splitAxis.dim) + Float3_get(bounds.max, node.splitAxis.dim)) * 0.5f;
             }
             avg /= node.triangles.size();
             return avg;
@@ -486,7 +482,7 @@ public class KDTree {
             List<Float> vecIntervalMeans = new ArrayList<Float>(node.triangles.size());
             for (int i = 0; i < node.triangles.size(); i++) {
                 Box bounds = node.triangles.get(i).getBounds();
-                vecIntervalMeans.add(Float.valueOf(0.5f * (Vector3f_get(bounds.min, node.splitAxis.dim) + Vector3f_get(bounds.max, node.splitAxis.dim))));
+                vecIntervalMeans.add(Float.valueOf(0.5f * (Float3_get(bounds.min, node.splitAxis.dim) + Float3_get(bounds.max, node.splitAxis.dim))));
             }
             Collections.sort(vecIntervalMeans);
             return vecIntervalMeans.get(vecIntervalMeans.size() / 2).floatValue();
@@ -501,9 +497,9 @@ public class KDTree {
             // do a complete scan
             if (nPrims > mSahThreshold) {
                 // sampleing
-                Vector3f costvector = new Vector3f(bb.max).sub(bb.min);
-                int ax = Vector3f_maxDimension(costvector);
-                float box_width = Vector3f_get(bb.max, ax) - Vector3f_get(bb.min, ax);
+                Float3 costvector = bb.max.sub(bb.min);
+                int ax = Float3_maxDimension(costvector);
+                float box_width = Float3_get(bb.max, ax) - Float3_get(bb.min, ax);
                 if (box_width <= EPSILON) {
                     node.splitAxis = Axis.NO_AXIS;
                     return Float.POSITIVE_INFINITY;
@@ -524,9 +520,9 @@ public class KDTree {
                 // build histogram
                 for (int i = 0; i < nPrims; i++) {
                     Box bounds = node.triangles.get(i).getBounds();
-                    triangleLeftEdge = Math.min(Vector3f_get(bb.max, ax),
-                            Math.max(Vector3f_get(bb.min, ax), (Vector3f_get(bounds.min, ax) + Vector3f_get(bounds.max, ax)) * 0.5f))
-                            - Vector3f_get(bb.min, ax);
+                    triangleLeftEdge = Math.min(Float3_get(bb.max, ax),
+                            Math.max(Float3_get(bb.min, ax), (Float3_get(bounds.min, ax) + Float3_get(bounds.max, ax)) * 0.5f))
+                            - Float3_get(bb.min, ax);
                     if (!bb.intersectsWithBox(bounds)) {
                         throw new IllegalStateException("!!! KDTree.findSplitPlane: no intersection of boxes!");
                     }
@@ -574,15 +570,15 @@ public class KDTree {
                     }
                 }
 
-                float splitPosition = ((minid + 1.0f) / mSahRes) * box_width + Vector3f_get(bb.min, ax);
+                float splitPosition = ((minid + 1.0f) / mSahRes) * box_width + Float3_get(bb.min, ax);
 
                 node.splitAxis = Axis.values()[ax];
                 return splitPosition;
             }
             // complete scan
-            Vector3f costvector = new Vector3f(bb.max).sub(bb.min);
-            int ax = Vector3f_maxDimension(costvector);
-            float box_width = Vector3f_get(costvector, ax);
+            Float3 costvector = bb.max.sub(bb.min);
+            int ax = Float3_maxDimension(costvector);
+            float box_width = Float3_get(costvector, ax);
 
             // only split if it makes sense
             if (box_width <= EPSILON) {
@@ -603,8 +599,8 @@ public class KDTree {
                 if (!bb.intersectsWithBox(b)) {
                     throw new IllegalStateException("!!! KDTree.findSplitPlane: no intersection of boxes");
                 }
-                intervals.add(new IntervalBoundary(BoundaryType.LOWER_BOUND, Vector3f_get(b.min, ax)));
-                intervals.add(new IntervalBoundary(BoundaryType.UPPER_BOUND, Vector3f_get(b.max, ax)));
+                intervals.add(new IntervalBoundary(BoundaryType.LOWER_BOUND, Float3_get(b.min, ax)));
+                intervals.add(new IntervalBoundary(BoundaryType.UPPER_BOUND, Float3_get(b.max, ax)));
             }
 
             Collections.sort(intervals, new Comparator<IntervalBoundary>() {
@@ -626,7 +622,7 @@ public class KDTree {
                     open_intervals--;
                     done_intervals++;
                 }
-                alpha = (intervals.get(i).pos - Vector3f_get(bb.min, ax)) * inv_box_width;
+                alpha = (intervals.get(i).pos - Float3_get(bb.min, ax)) * inv_box_width;
                 float cost = mSahTrvCosts + mSahIntCosts
                         * ((done_intervals + open_intervals) * alpha + (nPrims - done_intervals) * (1.0f - alpha));
                 if (cost < mincost) {
@@ -640,7 +636,7 @@ public class KDTree {
             float splitPlane = intervals.get(minid).pos;
 
             // no cuts at the boundaries
-            if (splitPlane == Vector3f_get(bb.min, ax) || splitPlane == Vector3f_get(bb.max, ax)) {
+            if (splitPlane == Float3_get(bb.min, ax) || splitPlane == Float3_get(bb.max, ax)) {
                 node.splitAxis = Axis.NO_AXIS;
                 return Float.POSITIVE_INFINITY;
             }

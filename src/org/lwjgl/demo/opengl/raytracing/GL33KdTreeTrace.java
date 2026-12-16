@@ -18,8 +18,8 @@ import java.io.*;
 import java.nio.*;
 import java.util.*;
 
-import org.joml.*;
-import org.joml.Math;
+import org.joml2.*;
+import org.joml2.Math;
 import org.lwjgl.demo.util.*;
 import org.lwjgl.demo.util.KDTreei.Voxel;
 import org.lwjgl.demo.util.MagicaVoxelLoader.Material;
@@ -38,11 +38,10 @@ public class GL33KdTreeTrace {
   private int quadVao;
   private int rayTracingProgram;
   private int camUniform;
-  private Matrix4f pMat = new Matrix4f();
-  private Matrix4x3f vMat = new Matrix4x3f().lookAt(70, 60, 180, 60, 20, 80, 0, 1, 0);
-  private Matrix4f ivpMat = new Matrix4f();
-  private Vector3f camPos = new Vector3f();
-  private Vector3f v = new Vector3f();
+  private Float4x4 pMat = new Float4x4();
+  private Float3x4 vMat = Float3x4.makeLookAt(70, 60, 180, 60, 20, 80, 0, 1, 0);
+  private Float4x4 ivpMat = new Float4x4();
+  private Float3 camPos = new Float3();
   private Material[] materials = new Material[256];
   private FloatBuffer vbuf = memAllocFloat(3);
   private Callback debugProc;
@@ -246,17 +245,18 @@ public class GL33KdTreeTrace {
   }
 
   private void update() {
-    pMat.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 0.1f, 100.0f);
-    pMat.invertPerspectiveView(vMat, ivpMat);
+    pMat = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 0.1f, 100.0f);
+    ivpMat = pMat.invertPerspectiveView(vMat);
   }
 
   private void trace() {
     glUseProgram(rayTracingProgram);
-    glUniform3fv(camUniform, vMat.origin(camPos).get(vbuf));
-    glUniform3fv(camUniform + 1, ivpMat.transformProject(v.set(-1, -1, 0)).sub(camPos).get(vbuf));
-    glUniform3fv(camUniform + 2, ivpMat.transformProject(v.set(-1, +1, 0)).sub(camPos).get(vbuf));
-    glUniform3fv(camUniform + 3, ivpMat.transformProject(v.set(+1, -1, 0)).sub(camPos).get(vbuf));
-    glUniform3fv(camUniform + 4, ivpMat.transformProject(v.set(+1, +1, 0)).sub(camPos).get(vbuf));
+    camPos = vMat.origin();
+    glUniform3fv(camUniform, camPos.store(vbuf));
+    glUniform3fv(camUniform + 1, ivpMat.transformProject(-1, -1, 0).sub(camPos).store(vbuf));
+    glUniform3fv(camUniform + 2, ivpMat.transformProject(-1, +1, 0).sub(camPos).store(vbuf));
+    glUniform3fv(camUniform + 3, ivpMat.transformProject(+1, -1, 0).sub(camPos).store(vbuf));
+    glUniform3fv(camUniform + 4, ivpMat.transformProject(+1, +1, 0).sub(camPos).store(vbuf));
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_BUFFER, nodesBufferTex);
     glActiveTexture(GL_TEXTURE1);
@@ -278,20 +278,18 @@ public class GL33KdTreeTrace {
   }
 
   private List<KDTreei.Voxel> buildTerrainVoxels() throws IOException {
-    Vector3i dims = new Vector3i();
+    Int3[] dims = { new Int3() };
     InputStream is = getSystemResourceAsStream("org/lwjgl/demo/models/mikelovesrobots_mmmm/scene_house6.vox");
     BufferedInputStream bis = new BufferedInputStream(is);
     byte[] field = new byte[256 * 256 * 256];
     new MagicaVoxelLoader().read(bis, new MagicaVoxelLoader.Callback() {
       public void voxel(int x, int y, int z, byte c) {
-        y = dims.z - y - 1;
-        field[idx(x, z, y, dims.x, dims.z)] = c;
+        y = dims[0].z() - y - 1;
+        field[idx(x, z, y, dims[0].x(), dims[0].z())] = c;
       }
 
       public void size(int x, int y, int z) {
-        dims.x = x;
-        dims.y = z;
-        dims.z = y;
+        dims[0] = new Int3(x, z, y);
       }
 
       public void paletteMaterial(int i, Material mat) {
@@ -300,7 +298,7 @@ public class GL33KdTreeTrace {
     });
     /* Merge voxels */
     List<Voxel> voxels = new ArrayList<>();
-    GreedyVoxels gv = new GreedyVoxels(0, dims.y - 1, dims.x, dims.z, (x, y, z, w, h, d, v) -> {
+    GreedyVoxels gv = new GreedyVoxels(0, dims[0].y() - 1, dims[0].x(), dims[0].z(), (x, y, z, w, h, d, v) -> {
       voxels.add(new Voxel(x, y, z, w-1, h-1, d-1, v));
     });
     gv.merge(field);

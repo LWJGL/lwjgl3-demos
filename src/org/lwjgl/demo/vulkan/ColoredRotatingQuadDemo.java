@@ -19,7 +19,7 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
 
-import org.joml.Matrix4f;
+import org.joml2.Float4x4;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.glfw.GLFWFramebufferSizeCallback;
 import org.lwjgl.glfw.GLFWKeyCallback;
@@ -1045,7 +1045,7 @@ public class ColoredRotatingQuadDemo {
     }
 
     private static void updateUbo(VkDevice device, UboDescriptor ubo, float angle) {
-        Matrix4f m = new Matrix4f().scale(1, -1, 1).rotateZ(angle);
+        Float4x4 m = Float4x4.makeScaling(1, -1, 1).rotateZ(angle);
         PointerBuffer pData = memAllocPointer(1);
         int err = vkMapMemory(device, ubo.memory, 0, ubo.allocationSize, 0, pData);
         long data = pData.get(0);
@@ -1054,7 +1054,7 @@ public class ColoredRotatingQuadDemo {
             throw new AssertionError("Failed to map UBO memory: " + translateVulkanResult(err));
         }
         ByteBuffer matrixBuffer = memByteBuffer(data, 16 * 4);
-        m.get(matrixBuffer);
+        m.storeCM(matrixBuffer);
         vkUnmapMemory(device, ubo.memory);
     }
 

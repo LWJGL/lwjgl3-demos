@@ -13,9 +13,9 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -53,11 +53,11 @@ public class EnvironmentTeapotDemo {
     int viewProjUniform;
     int cameraPositionUniform;
 
-    Matrix4f projectionMatrix = new Matrix4f();
-    Matrix4x3f viewMatrix = new Matrix4x3f();
-    Matrix4f viewProjMatrix = new Matrix4f();
-    Matrix4f invViewProjMatrix = new Matrix4f();
-    Vector3f cameraPosition = new Vector3f();
+    Float4x4 projectionMatrix = new Float4x4();
+    Float3x4 viewMatrix = new Float3x4();
+    Float4x4 viewProjMatrix = new Float4x4();
+    Float4x4 invViewProjMatrix = new Float4x4();
+    Float3 cameraPosition = new Float3();
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
     Mesh mesh;
     int numVertices;
@@ -270,17 +270,18 @@ public class EnvironmentTeapotDemo {
     }
 
     void update() {
-        projectionMatrix.setPerspective((float) Math.toRadians(fov), (float) width / height, 0.01f, 100.0f);
-        viewMatrix.translation(0, 0, -10.0f)
-                  .rotateX(rotX)
-                  .rotateY(rotY);
-        viewMatrix.origin(cameraPosition);
-        projectionMatrix.mulPerspectiveAffine(viewMatrix, viewProjMatrix).invert(invViewProjMatrix);
+        projectionMatrix = Float4x4.makePerspective((float) Math.toRadians(fov), (float) width / height, 0.01f, 100.0f);
+        viewMatrix = Float3x4.makeTranslation(0, 0, -10.0f)
+                             .rotateX(rotX)
+                             .rotateY(rotY);
+        cameraPosition = viewMatrix.origin();
+        viewProjMatrix = projectionMatrix.mul(viewMatrix);
+        invViewProjMatrix = viewProjMatrix.invert();
         glUseProgramObjectARB(environmentProgram);
-        glUniformMatrix4fvARB(invViewProjUniform, false, invViewProjMatrix.get(matrixBuffer));
+        glUniformMatrix4fvARB(invViewProjUniform, false, invViewProjMatrix.storeCM(matrixBuffer));
         glUseProgramObjectARB(teapotProgram);
-        glUniformMatrix4fvARB(viewProjUniform, false, viewProjMatrix.get(matrixBuffer));
-        glUniform3fARB(cameraPositionUniform, cameraPosition.x, cameraPosition.y, cameraPosition.z);
+        glUniformMatrix4fvARB(viewProjUniform, false, viewProjMatrix.storeCM(matrixBuffer));
+        glUniform3fARB(cameraPositionUniform, cameraPosition.x(), cameraPosition.y(), cameraPosition.z());
     }
 
     void render() {

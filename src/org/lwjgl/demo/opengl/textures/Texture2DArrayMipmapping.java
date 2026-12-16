@@ -11,7 +11,7 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.*;
@@ -32,7 +32,7 @@ public class Texture2DArrayMipmapping {
     private int program;
     private int viewProjMatrixUniform;
 
-    private Matrix4f viewProjMatrix = new Matrix4f();
+    private Float4x4 viewProjMatrix = new Float4x4();
     private FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLCapabilities caps;
@@ -217,7 +217,7 @@ public class Texture2DArrayMipmapping {
     }
 
     private void update() {
-        viewProjMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f)
+        viewProjMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f)
               .lookAt(0.0f, 1.0f, 5.0f,
                       0.0f, 0.0f, 0.0f,
                       0.0f, 1.0f, 0.0f);
@@ -226,7 +226,7 @@ public class Texture2DArrayMipmapping {
     private void render() {
         glUseProgram(this.program);
 
-        glUniformMatrix4fv(viewProjMatrixUniform, false, viewProjMatrix.get(matrixBuffer));
+        glUniformMatrix4fv(viewProjMatrixUniform, false, viewProjMatrix.storeCM(matrixBuffer));
 
         glBindVertexArray(vao);
         glBindTexture(GL_TEXTURE_2D_ARRAY, tex);

@@ -27,8 +27,8 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float4x4;
 
 /**
  * Simple demo to showcase shadow mapping with a custom shader doing perspective
@@ -38,14 +38,14 @@ import org.joml.Vector3f;
  */
 public class ShadowMappingDemo {
 
-    private static Vector3f[] boxes = Scene.boxes2;
-    private static Vector3f UP = new Vector3f(0.0f, 1.0f, 0.0f);
+    private static Float3[] boxes = Scene.boxes2;
+    private static Float3 UP = new Float3(0.0f, 1.0f, 0.0f);
 
     static int shadowMapSize = 1024;
-    static Vector3f lightPosition = new Vector3f(6.0f, 3.0f, 6.0f);
-    static Vector3f lightLookAt = new Vector3f(0.0f, 1.0f, 0.0f);
-    static Vector3f cameraPosition = new Vector3f(-3.0f, 6.0f, 6.0f);
-    static Vector3f cameraLookAt = new Vector3f(0.0f, 0.0f, 0.0f);
+    static Float3 lightPosition = new Float3(6.0f, 3.0f, 6.0f);
+    static Float3 lightLookAt = new Float3(0.0f, 1.0f, 0.0f);
+    static Float3 cameraPosition = new Float3(-3.0f, 6.0f, 6.0f);
+    static Float3 cameraLookAt = new Float3(0.0f, 0.0f, 0.0f);
     static float lightDistance = 10.0f;
     static float lightHeight = 4.0f;
 
@@ -69,13 +69,13 @@ public class ShadowMappingDemo {
 
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
-    Matrix4f light = new Matrix4f();
-    Matrix4f camera = new Matrix4f();
-    Matrix4f biasMatrix = new Matrix4f(
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, 0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, 0.5f, 0.0f,
-            0.5f, 0.5f, 0.5f, 1.0f
+    Float4x4 light = new Float4x4();
+    Float4x4 camera = new Float4x4();
+    Float4x4 biasMatrix = new Float4x4(
+            0.5f, 0.0f, 0.0f, 0.5f,
+            0.0f, 0.5f, 0.0f, 0.5f,
+            0.0f, 0.0f, 0.5f, 0.5f,
+            0.0f, 0.0f, 0.0f, 1.0f
             );
 
     GLCapabilities caps;
@@ -308,12 +308,12 @@ public class ShadowMappingDemo {
         double alpha = System.currentTimeMillis() / 1000.0 * 0.5;
         float x = (float) Math.sin(alpha);
         float z = (float) Math.cos(alpha);
-        lightPosition.set(lightDistance * x, 3 + (float) Math.sin(alpha), lightDistance * z);
-        light.setPerspective((float) Math.toRadians(45.0f), 1.0f, 0.1f, 60.0f)
+        lightPosition = new Float3(lightDistance * x, 3 + (float) Math.sin(alpha), lightDistance * z);
+        light = Float4x4.makePerspective((float) Math.toRadians(45.0f), 1.0f, 0.1f, 60.0f)
              .lookAt(lightPosition, lightLookAt, UP);
 
         /* Update camera */
-        camera.setPerspective((float) Math.toRadians(45.0f), (float) width / height, 0.1f, 30.0f)
+        camera = Float4x4.makePerspective((float) Math.toRadians(45.0f), (float) width / height, 0.1f, 30.0f)
                 .lookAt(cameraPosition, cameraLookAt, UP);
     }
 
@@ -324,7 +324,7 @@ public class ShadowMappingDemo {
         glUseProgram(shadowProgram);
 
         /* Set MVP matrix of the "light camera" */
-        glUniformMatrix4fv(shadowProgramVPUniform, false, light.get(matrixBuffer));
+        glUniformMatrix4fv(shadowProgramVPUniform, false, light.storeCM(matrixBuffer));
 
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glViewport(0, 0, shadowMapSize, shadowMapSize);
@@ -346,14 +346,14 @@ public class ShadowMappingDemo {
         glUseProgram(normalProgram);
 
         /* Set MVP matrix of camera */
-        glUniformMatrix4fv(normalProgramVPUniform, false, camera.get(matrixBuffer));
+        glUniformMatrix4fv(normalProgramVPUniform, false, camera.storeCM(matrixBuffer));
         /* Set MVP matrix that was used when doing the light-render */
-        glUniformMatrix4fv(normalProgramLVPUniform, false, light.get(matrixBuffer));
+        glUniformMatrix4fv(normalProgramLVPUniform, false, light.storeCM(matrixBuffer));
         /* The bias-matrix used to convert to NDC coordinates */
-        glUniformMatrix4fv(normalProgramBiasUniform, false, biasMatrix.get(matrixBuffer));
+        glUniformMatrix4fv(normalProgramBiasUniform, false, biasMatrix.storeCM(matrixBuffer));
         /* Light position and lookat for normal lambertian computation */
-        glUniform3f(normalProgramLightPosition, lightPosition.x, lightPosition.y, lightPosition.z);
-        glUniform3f(normalProgramLightLookAt, lightLookAt.x, lightLookAt.y, lightLookAt.z);
+        glUniform3f(normalProgramLightPosition, lightPosition.x(), lightPosition.y(), lightPosition.z());
+        glUniform3f(normalProgramLightLookAt, lightLookAt.x(), lightLookAt.y(), lightLookAt.z());
 
         glViewport(0, 0, width, height);
         /* Must clear both color and depth, since we are re-rendering the scene */

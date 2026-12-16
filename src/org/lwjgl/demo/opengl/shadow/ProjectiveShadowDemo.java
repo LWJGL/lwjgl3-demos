@@ -4,8 +4,8 @@
  */
 package org.lwjgl.demo.opengl.shadow;
 
-import org.joml.Matrix4f;
-import org.joml.Vector4f;
+import org.joml2.Float4;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
@@ -167,10 +167,10 @@ public class ProjectiveShadowDemo {
 
         long firstTime = System.nanoTime();
 
-        Matrix4f m = new Matrix4f();
-        Matrix4f m2 = new Matrix4f();
-        Matrix4f planeTransform = new Matrix4f().translate(0.0f, -0.5f, 0.0f).scale(10.0f);
-        Vector4f lightPos = new Vector4f();
+        Float4x4 m;
+        Float4x4 m2;
+        Float4x4 planeTransform = new Float4x4().translate(0.0f, -0.5f, 0.0f).scale(10.0f);
+        Float4 lightPos;
 
         // when we write stencil, we always replace the current value
         glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
@@ -184,10 +184,12 @@ public class ProjectiveShadowDemo {
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
             glMatrixMode(GL_PROJECTION);
-            glLoadMatrixf(m.setPerspective((float) Math.toRadians(30.0f), (float) width / height, 0.01f, 100.0f).get(fb));
+            m = Float4x4.makePerspective((float) Math.toRadians(30.0f), (float) width / height, 0.01f, 100.0f);
+            glLoadMatrixf(m.storeCM(fb));
 
             glMatrixMode(GL_MODELVIEW);
-            glLoadMatrixf(m.setLookAt(1.0f, 6.0f, 12.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f).rotateY(angle / 5.0f).get(fb));
+            m = Float4x4.makeLookAt(1.0f, 6.0f, 12.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f).rotateY(angle / 5.0f);
+            glLoadMatrixf(m.storeCM(fb));
 
             // always write stencil = 1
             glStencilFunc(GL_ALWAYS, 1, 1);
@@ -196,16 +198,17 @@ public class ProjectiveShadowDemo {
             renderCube(false);
 
             // Render the plane on which to project the shadow
-            glLoadMatrixf(m.mulAffine(planeTransform, m2).get(fb));
+            glLoadMatrixf(m.mul(planeTransform).storeCM(fb));
             renderPlane();
 
             // Render light bulb
-            m2.rotationY(angle).translate(0, 0.8f, 2).transform(lightPos.set(0, 0, 0, 1));
-            glLoadMatrixf(m.mulAffine(m2, m2).get(fb));
+            m2 = Float4x4.makeRotationY(angle).translate(0, 0.8f, 2);
+            lightPos = m2.mul(new Float4(0, 0, 0, 1));
+            glLoadMatrixf(m.mul(m2).storeCM(fb));
             renderLight();
 
             // Render projected shadow of the cube
-            glLoadMatrixf(m.shadow(lightPos, planeTransform).get(fb));
+            glLoadMatrixf(m.shadow(lightPos, planeTransform).storeCM(fb));
             // Draw only on the stenciled area
             glStencilFunc(GL_EQUAL, 1, 1);
             glEnable(GL_POLYGON_OFFSET_FILL);

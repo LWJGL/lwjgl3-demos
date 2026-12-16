@@ -8,7 +8,7 @@ import static java.lang.ClassLoader.getSystemResourceAsStream;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
-import static org.joml.Math.*;
+import static org.joml2.Math.*;
 import static org.lwjgl.demo.vulkan.VKUtil.*;
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
@@ -29,7 +29,7 @@ import java.nio.*;
 import java.util.*;
 import java.util.function.Consumer;
 
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.demo.util.*;
 import org.lwjgl.demo.util.GreedyMeshingNoAo.Face;
@@ -102,15 +102,14 @@ public class HybridMagicaVoxel {
     private static AllocationAndBuffer materialsBuffer;
     private static DescriptorSets rayTracingDescriptorSets;
     private static DescriptorSets rasterDescriptorSets;
-    private static final Matrix4f projMatrix = new Matrix4f();
-    private static final Vector3f cameraPosition = new Vector3f(10, 40, 150);
-    private static final Quaternionf cameraRotation = new Quaternionf();
+    private static Float4x4 projMatrix;
+    private static Float3 cameraPosition = new Float3(10, 40, 150);
+    private static FloatQuat cameraRotation = new FloatQuat();
     private static float cameraRotationX = 0.3f, cameraRotationY = 0.5f;
-    private static final Matrix4x3f viewMatrix = new Matrix4x3f();
-    private static final Matrix4f mvpMatrix = new Matrix4f();
-    private static final Matrix4f invProjMatrix = new Matrix4f();
-    private static final Matrix4x3f invViewMatrix = new Matrix4x3f();
-    private static final Vector3f tmpv3 = new Vector3f();
+    private static Float3x4 viewMatrix;
+    private static Float4x4 mvpMatrix;
+    private static Float4x4 invProjMatrix;
+    private static Float3x4 invViewMatrix;
     private static final Material[] materials = new Material[256];
     private static final boolean[] keydown = new boolean[GLFW_KEY_LAST + 1];
     private static boolean mouseDown;
@@ -615,11 +614,11 @@ public class HybridMagicaVoxel {
         }
     }
 
-    private static Vector2i determineSwapchainExtents(VkSurfaceCapabilitiesKHR surfCaps) {
+    private static Int2 determineSwapchainExtents(VkSurfaceCapabilitiesKHR surfCaps) {
         VkExtent2D extent = surfCaps.currentExtent();
-        Vector2i ret = new Vector2i(extent.width(), extent.height());
+        Int2 ret = new Int2(extent.width(), extent.height());
         if (extent.width() == -1) {
-            ret.set(max(min(1280, surfCaps.maxImageExtent().width()), surfCaps.minImageExtent().width()),
+            ret = new Int2(max(min(1280, surfCaps.maxImageExtent().width()), surfCaps.minImageExtent().width()),
                     max(min(720, surfCaps.maxImageExtent().height()), surfCaps.minImageExtent().height()));
         }
         return ret;
@@ -642,7 +641,7 @@ public class HybridMagicaVoxel {
             if (pSurfaceCapabilities.maxImageCount() > 0)
                 imageCount = min(imageCount, pSurfaceCapabilities.maxImageCount());
             ColorFormatAndSpace surfaceFormat = determineSurfaceFormat(deviceAndQueueFamilies.physicalDevice, surface);
-            Vector2i swapchainExtents = determineSwapchainExtents(pSurfaceCapabilities);
+            Int2 swapchainExtents = determineSwapchainExtents(pSurfaceCapabilities);
             LongBuffer pSwapchain = stack.mallocLong(1);
             _CHECK_(vkCreateSwapchainKHR(device, VkSwapchainCreateInfoKHR
                 .calloc(stack)
@@ -651,7 +650,7 @@ public class HybridMagicaVoxel {
                 .minImageCount(imageCount)
                 .imageFormat(surfaceFormat.colorFormat)
                 .imageColorSpace(surfaceFormat.colorSpace)
-                .imageExtent(e -> e.width(swapchainExtents.x).height(swapchainExtents.y))
+                .imageExtent(e -> e.width(swapchainExtents.x()).height(swapchainExtents.y()))
                 .imageArrayLayers(1)
                 .imageUsage(VK_IMAGE_USAGE_STORAGE_BIT) // <- for writing to in the raygen shader
                 .imageSharingMode(VK_SHARING_MODE_EXCLUSIVE)
@@ -692,7 +691,7 @@ public class HybridMagicaVoxel {
                         "Failed to create image view");
                 imageViews[i] = pImageView.get(0);
             }
-            return new Swapchain(swapchain, images, imageViews, swapchainExtents.x, swapchainExtents.y);
+            return new Swapchain(swapchain, images, imageViews, swapchainExtents.x(), swapchainExtents.y());
         }
     }
 
@@ -1680,7 +1679,7 @@ public class HybridMagicaVoxel {
                                    VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR)
                             .transform(VkTransformMatrixKHR
                                     .calloc(stack)
-                                    .matrix(new Matrix4x3f().scale(POSITION_SCALE).getTransposed(stack.mallocFloat(12))))),
+                                    .matrix(Float3x4.makeScaling(POSITION_SCALE).storeRM(stack.mallocFloat(12))))),
                     16, // <- VUID-vkCmdBuildAccelerationStructuresKHR-pInfos-03715
                     null);
 
@@ -2246,40 +2245,40 @@ public class HybridMagicaVoxel {
         float factor = 10.0f;
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor = 40.0f;
-        cameraRotation.rotationXYZ(cameraRotationX, cameraRotationY, 0.0f);
+        cameraRotation = FloatQuat.makeRotationXYZ(cameraRotationX, cameraRotationY, 0.0f);
         if (keydown[GLFW_KEY_W])
-            cameraPosition.add(cameraRotation.positiveZ(tmpv3).negate().mul(factor * dt));
+            cameraPosition = cameraPosition.add(cameraRotation.invPositiveZ().negate().mul(factor * dt));
         if (keydown[GLFW_KEY_S])
-            cameraPosition.add(cameraRotation.positiveZ(tmpv3).mul(factor * dt));
+            cameraPosition = cameraPosition.add(cameraRotation.invPositiveZ().mul(factor * dt));
         if (keydown[GLFW_KEY_A])
-            cameraPosition.add(cameraRotation.positiveX(tmpv3).negate().mul(factor * dt));
+            cameraPosition = cameraPosition.add(cameraRotation.invPositiveX().negate().mul(factor * dt));
         if (keydown[GLFW_KEY_D])
-            cameraPosition.add(cameraRotation.positiveX(tmpv3).mul(factor * dt));
+            cameraPosition = cameraPosition.add(cameraRotation.invPositiveX().mul(factor * dt));
         if (keydown[GLFW_KEY_LEFT_CONTROL])
-            cameraPosition.add(cameraRotation.positiveY(tmpv3).negate().mul(factor * dt));
+            cameraPosition = cameraPosition.add(cameraRotation.invPositiveY().negate().mul(factor * dt));
         if (keydown[GLFW_KEY_SPACE])
-            cameraPosition.add(cameraRotation.positiveY(tmpv3).mul(factor * dt));
+            cameraPosition = cameraPosition.add(cameraRotation.invPositiveY().mul(factor * dt));
     }
 
     private static void update(float dt) {
         handleKeyboardInput(dt);
-        viewMatrix.rotation(cameraRotation).translate(cameraPosition.negate(tmpv3));
-        viewMatrix.invert(invViewMatrix);
-        projMatrix.scaling(1, -1, 1)
+        viewMatrix = Float3x4.makeRotationQuat(cameraRotation).translate(cameraPosition.negate());
+        invViewMatrix = viewMatrix.invert();
+        projMatrix = Float4x4.makeScaling(1, -1, 1)
                   .perspective(toRadians(45.0f),
                                (float) windowAndCallbacks.width / windowAndCallbacks.height,
                                1000.0f, // <- near plane (we use reverse depth)
                                0.1f,    // <- far plane (we use reverse depth)
-                               true);
-        projMatrix.invert(invProjMatrix);
-        projMatrix.mul(viewMatrix, mvpMatrix).scale(POSITION_SCALE);
+                               DepthRange.ZERO_TO_ONE);
+        invProjMatrix = projMatrix.invert();
+        mvpMatrix = projMatrix.mul(viewMatrix).scale(POSITION_SCALE);
     }
 
     private static void updateUniformBufferObject(int idx) {
         int off = alignUp(uboStructSize, deviceAndQueueFamilies.minUniformBufferOffsetAlignment) * idx;
-        mvpMatrix.get(off, ubo.mapped);
-        invProjMatrix.get(off + Float.BYTES * 16, ubo.mapped);
-        invViewMatrix.get4x4(off + Float.BYTES * 16 * 2, ubo.mapped);
+        mvpMatrix.storeCMAbsolute(off, ubo.mapped);
+        invProjMatrix.storeCMAbsolute(off + Float.BYTES * 16, ubo.mapped);
+        invViewMatrix.storeCM4x4Absolute(off + Float.BYTES * 16 * 2, ubo.mapped);
         ubo.flushMapped(off, Float.BYTES * 16 * 3);
     }
 
@@ -2289,50 +2288,49 @@ public class HybridMagicaVoxel {
 
     private static class VoxelField {
         int w, d;
-        Vector3i min;
-        Vector3i max;
+        Int3 min;
+        Int3 max;
         byte[] field;
     }
 
     private static VoxelField buildVoxelField() throws IOException {
-        Vector3i dims = new Vector3i();
-        Vector3i min = new Vector3i(Integer.MAX_VALUE);
-        Vector3i max = new Vector3i(Integer.MIN_VALUE);
         byte[] field = new byte[(256 + 2) * (256 + 2) * (256 + 2)];
+        var callback = new MagicaVoxelLoader.Callback() {
+            Int3 dims = new Int3();
+            Int3 min = new Int3(Integer.MAX_VALUE);
+            Int3 max = new Int3(Integer.MIN_VALUE);
+            public void voxel(int x, int y, int z, byte c) {
+                y = dims.z() - y - 1;
+                field[idx(x, z, y, dims.x(), dims.z())] = c;
+                min = min.min(x, z, y);
+                max = max.max(x, z, y);
+            }
+            public void size(int x, int y, int z) {
+                dims = new Int3(x, z, y);
+            }
+            public void paletteMaterial(int i, Material mat) {
+                if (i > 255) {
+                    System.out.println("Material index " + i + " is out of range, ignoring");
+                    return;
+                }
+                materials[i] = mat;
+            }
+        };
         try (InputStream is = getSystemResourceAsStream("org/lwjgl/demo/models/mikelovesrobots_mmmm/scene_house6.vox");
              BufferedInputStream bis = new BufferedInputStream(is)) {
-            new MagicaVoxelLoader().read(bis, new MagicaVoxelLoader.Callback() {
-                public void voxel(int x, int y, int z, byte c) {
-                    y = dims.z - y - 1;
-                    field[idx(x, z, y, dims.x, dims.z)] = c;
-                    min.set(min(min.x, x), min(min.y, z), min(min.z, y));
-                    max.set(max(max.x, x), max(max.y, z), max(max.z, y));
-                }
-                public void size(int x, int y, int z) {
-                    dims.x = x;
-                    dims.y = z;
-                    dims.z = y;
-                }
-                public void paletteMaterial(int i, Material mat) {
-                    if (i > 255) {
-                        System.out.println("Material index " + i + " is out of range, ignoring");
-                        return;
-                    }
-                    materials[i] = mat;
-                }
-            });
+            new MagicaVoxelLoader().read(bis, callback);
         }
         VoxelField res = new VoxelField();
-        res.w = dims.x;
-        res.d = dims.z;
-        res.min = min;
-        res.max = max;
+        res.w = callback.dims.x();
+        res.d = callback.dims.z();
+        res.min = callback.min;
+        res.max = callback.max;
         res.field = field;
         return res;
     }
 
     private static ArrayList<Face> buildFaces(VoxelField vf) {
-        GreedyMeshingNoAo gm = new GreedyMeshingNoAo(vf.min.x, vf.min.y, vf.min.z, vf.max.x, vf.max.y, vf.max.z, vf.w, vf.d);
+        GreedyMeshingNoAo gm = new GreedyMeshingNoAo(vf.min.x(), vf.min.y(), vf.min.z(), vf.max.x(), vf.max.y(), vf.max.z(), vf.w, vf.d);
         ArrayList<Face> faces = new ArrayList<>();
         gm.mesh(vf.field, new GreedyMeshingNoAo.FaceConsumer() {
             public void consume(int u0, int v0, int u1, int v1, int p, int s, int v) {

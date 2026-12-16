@@ -51,7 +51,7 @@ public class FFT {
         double[][] q = dfft1D(e), v = dfft1D(o);
         for (int i = 0; i < N>>>1; i++) {
             double k = (i<<1) * Math.PI / N;
-            double cr = org.joml.Math.cos(k), ci = org.joml.Math.sin(k);
+            double cr = org.joml2.Math.cos(k), ci = org.joml2.Math.sin(k);
             inout[i] = new double[]{q[i][0] + cr * v[i][0] - ci * v[i][1], q[i][1] + cr * v[i][1] + ci * v[i][0]};
             inout[i + (N>>>1)] = new double[]{q[i][0] - (cr * v[i][0] - ci * v[i][1]), q[i][1] - (cr * v[i][1] + ci * v[i][0])};
         }

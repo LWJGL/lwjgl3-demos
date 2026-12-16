@@ -12,8 +12,8 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.joml.Vector3f;
-import org.joml.Vector4f;
+import org.joml2.Float3;
+import org.joml2.Float4;
 
 /**
  * Writes a "struct" (i.e. a class with field members) to a {@link ByteBuffer} in std430 layout.
@@ -42,22 +42,22 @@ public class Std430Writer {
     static {
         SIZES.put(int.class, Integer.valueOf(1));
         SIZES.put(float.class, Integer.valueOf(1));
-        SIZES.put(Vector3f.class, Integer.valueOf(3));
-        SIZES.put(Vector4f.class, Integer.valueOf(4));
+        SIZES.put(Float3.class, Integer.valueOf(3));
+        SIZES.put(Float4.class, Integer.valueOf(4));
     }
     private static final Map<Class<?>, Integer> ALIGNMENTS = new IdentityHashMap<Class<?>, Integer>();
     static {
         ALIGNMENTS.put(int.class, Integer.valueOf(1));
         ALIGNMENTS.put(float.class, Integer.valueOf(1));
-        ALIGNMENTS.put(Vector3f.class, Integer.valueOf(4));
-        ALIGNMENTS.put(Vector4f.class, Integer.valueOf(4));
+        ALIGNMENTS.put(Float3.class, Integer.valueOf(4));
+        ALIGNMENTS.put(Float4.class, Integer.valueOf(4));
     }
 
     /**
      * Write the given {@link List} of struct objects into the given {@link DynamicByteBuffer}, taking into account 
      * data type alignments and necessary paddings.
      * <p>
-     * The GLSL types vec3 and vec4 are mapped to the JOML types {@link Vector3f} and {@link Vector4f}, respectively.
+     * The GLSL types vec3 and vec4 are mapped to the JOML types {@link Float3} and {@link Float4}, respectively.
      * 
      * @param list
      *          the list containing the struct objects to write
@@ -119,9 +119,9 @@ public class Std430Writer {
             bb.putInt(f.getInt(obj));
         else if (t == float.class)
             bb.putFloat(f.getFloat(obj));
-        else if (t == Vector3f.class) {
-            Vector3f v = (Vector3f) f.get(obj);
-            bb.putFloat(v.x).putFloat(v.y).putFloat(v.z);
+        else if (t == Float3.class) {
+            Float3 v = (Float3) f.get(obj);
+            bb.putFloat(v.x()).putFloat(v.y()).putFloat(v.z());
         } else if (t.isArray()) {
             Object arr = f.get(obj);
             int len = Array.getLength(arr);

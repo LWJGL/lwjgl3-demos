@@ -15,9 +15,9 @@ import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.opengl.NVDrawTexture;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.IntBuffer;
@@ -88,13 +88,12 @@ public class DemoSsboTrianglesStacklessKdTree {
 
     float cameraRadius = 4.0f;
     float cameraHeight = 2.0f;
-    Matrix4x3f viewMatrix = new Matrix4x3f();
-    Matrix4f projMatrix = new Matrix4f();
-    Matrix4f invViewProjMatrix = new Matrix4f();
-    Vector3f tmpVector = new Vector3f();
-    Vector3f cameraPosition = new Vector3f(0.0f, 0.0f, 0.0f);
-    Vector3f cameraLookAt = new Vector3f(-0.2f, 0.25f, -0.2f);
-    Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    Float3x4 viewMatrix = new Float3x4();
+    Float4x4 projMatrix = new Float4x4();
+    Float4x4 invViewProjMatrix = new Float4x4();
+    Float3 cameraPosition = new Float3(0.0f, 0.0f, 0.0f);
+    Float3 cameraLookAt = new Float3(-0.2f, 0.25f, -0.2f);
+    Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
     Box sceneBounds;
 
     GLFWErrorCallback errCallback;
@@ -225,8 +224,8 @@ public class DemoSsboTrianglesStacklessKdTree {
      * Java-pendant of the GLSL struct 'node' in the compute shader 'ssboTriangleStacklessKdTree.glsl'.
      */
     public static class GPUNode {
-        public Vector3f min;
-        public Vector3f max;
+        public Float3 min;
+        public Float3 max;
         public int dim;
         public float plane;
         public @Member(length = 6) int[] ropes;
@@ -269,9 +268,9 @@ public class DemoSsboTrianglesStacklessKdTree {
                 /* Write triangles to buffer */
                 for (int i = 0; i < n.triangles.size(); i++) {
                     Triangle t = n.triangles.get(i);
-                    trianglesBuffer.putFloat(t.v0.x).putFloat(t.v0.y).putFloat(t.v0.z).putFloat(1.0f);
-                    trianglesBuffer.putFloat(t.v1.x).putFloat(t.v1.y).putFloat(t.v1.z).putFloat(1.0f);
-                    trianglesBuffer.putFloat(t.v2.x).putFloat(t.v2.y).putFloat(t.v2.z).putFloat(1.0f);
+                    trianglesBuffer.putFloat(t.v0.x()).putFloat(t.v0.y()).putFloat(t.v0.z()).putFloat(1.0f);
+                    trianglesBuffer.putFloat(t.v1.x()).putFloat(t.v1.y()).putFloat(t.v1.z()).putFloat(1.0f);
+                    trianglesBuffer.putFloat(t.v2.x()).putFloat(t.v2.y()).putFloat(t.v2.z()).putFloat(1.0f);
                 }
             } else {
                 gn.left = indexes.get(n.left).intValue();
@@ -312,22 +311,22 @@ public class DemoSsboTrianglesStacklessKdTree {
         List<Triangle> triangles = new ArrayList<Triangle>();
         int trianglesCount = mesh.positions.remaining() / 3 / 3;
         sceneBounds = new Box();
-        Vector3f min = new Vector3f(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE);
-        Vector3f max = new Vector3f(-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE);
-        sceneBounds.min = min;
-        sceneBounds.max = max;
+        Float3 min = new Float3(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE);
+        Float3 max = new Float3(-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE);
         for (int i = 0; i < trianglesCount; i++) {
             Triangle t = new Triangle();
-            t.v0 = new Vector3f(mesh.positions.get(i * 3 * 3 + 0), mesh.positions.get(i * 3 * 3 + 1),
+            t.v0 = new Float3(mesh.positions.get(i * 3 * 3 + 0), mesh.positions.get(i * 3 * 3 + 1),
                     mesh.positions.get(i * 3 * 3 + 2));
-            t.v1 = new Vector3f(mesh.positions.get(i * 3 * 3 + 3), mesh.positions.get(i * 3 * 3 + 4),
+            t.v1 = new Float3(mesh.positions.get(i * 3 * 3 + 3), mesh.positions.get(i * 3 * 3 + 4),
                     mesh.positions.get(i * 3 * 3 + 5));
-            t.v2 = new Vector3f(mesh.positions.get(i * 3 * 3 + 6), mesh.positions.get(i * 3 * 3 + 7),
+            t.v2 = new Float3(mesh.positions.get(i * 3 * 3 + 6), mesh.positions.get(i * 3 * 3 + 7),
                     mesh.positions.get(i * 3 * 3 + 8));
             triangles.add(t);
-            min.min(t.v0).min(t.v1).min(t.v2);
-            max.max(t.v0).max(t.v1).max(t.v2);
+            min = min.min(t.v0).min(t.v1).min(t.v2);
+            max = max.max(t.v0).max(t.v1).max(t.v2);
         }
+        sceneBounds.min = min;
+        sceneBounds.max = max;
         kdtree.buildTree(triangles, sceneBounds);
         DynamicByteBuffer nodesBuffer = new DynamicByteBuffer();
         DynamicByteBuffer trianglesBuffer = new DynamicByteBuffer();
@@ -465,11 +464,11 @@ public class DemoSsboTrianglesStacklessKdTree {
         }
 
         /* Rotate camera about Y axis. */
-        cameraPosition.set((float) sin(-currRotationAboutY) * cameraRadius, cameraHeight,
+        cameraPosition = new Float3((float) sin(-currRotationAboutY) * cameraRadius, cameraHeight,
                 (float) cos(-currRotationAboutY) * cameraRadius);
-        projMatrix.setPerspective((float) Math.toRadians(30.0f), (float) width / height, 0.01f, 100.0f);
-        viewMatrix.setLookAt(cameraPosition, cameraLookAt, cameraUp);
-        projMatrix.invertPerspectiveView(viewMatrix, invViewProjMatrix);
+        projMatrix = Float4x4.makePerspective((float) Math.toRadians(30.0f), (float) width / height, 0.01f, 100.0f);
+        viewMatrix = Float3x4.makeLookAt(cameraPosition, cameraLookAt, cameraUp);
+        invViewProjMatrix = projMatrix.invertPerspectiveView(viewMatrix);
 
         if (resetFramebuffer) {
             resizeFramebufferTexture();
@@ -484,17 +483,17 @@ public class DemoSsboTrianglesStacklessKdTree {
         glUseProgram(computeProgram);
 
         /* Set viewing frustum corner rays in shader */
-        glUniform3f(eyeUniform, cameraPosition.x, cameraPosition.y, cameraPosition.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, -1, 0)).sub(cameraPosition).normalize();
-        glUniform3f(ray00Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, 1, 0)).sub(cameraPosition).normalize();
-        glUniform3f(ray01Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, -1, 0)).sub(cameraPosition).normalize();
-        glUniform3f(ray10Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, 1, 0)).sub(cameraPosition).normalize();
-        glUniform3f(ray11Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        glUniform3f(sceneMinUniform, sceneBounds.min.x, sceneBounds.min.y, sceneBounds.min.z);
-        glUniform3f(sceneMaxUniform, sceneBounds.max.x, sceneBounds.max.y, sceneBounds.max.z);
+        glUniform3f(eyeUniform, cameraPosition.x(), cameraPosition.y(), cameraPosition.z());
+        Float3 ray = invViewProjMatrix.transformProject(-1, -1, 0).sub(cameraPosition).normalize();
+        glUniform3f(ray00Uniform, ray.x(), ray.y(), ray.z());
+        ray = invViewProjMatrix.transformProject(-1, 1, 0).sub(cameraPosition).normalize();
+        glUniform3f(ray01Uniform, ray.x(), ray.y(), ray.z());
+        ray = invViewProjMatrix.transformProject(1, -1, 0).sub(cameraPosition).normalize();
+        glUniform3f(ray10Uniform, ray.x(), ray.y(), ray.z());
+        ray = invViewProjMatrix.transformProject(1, 1, 0).sub(cameraPosition).normalize();
+        glUniform3f(ray11Uniform, ray.x(), ray.y(), ray.z());
+        glUniform3f(sceneMinUniform, sceneBounds.min.x(), sceneBounds.min.y(), sceneBounds.min.z());
+        glUniform3f(sceneMaxUniform, sceneBounds.max.x(), sceneBounds.max.y(), sceneBounds.max.z());
         glUniform1i(debugUniform, debug ? 1 : 0);
 
         /* Bind level 0 of framebuffer texture as writable image in the shader. */

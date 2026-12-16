@@ -10,9 +10,9 @@ import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -44,11 +44,11 @@ import static org.lwjgl.system.MemoryUtil.*;
  */
 public class HybridDemo {
 
-    private static Vector3f[] boxes = { new Vector3f(-5.0f, -0.1f, -5.0f), new Vector3f(5.0f, 0.0f, 5.0f),
-            new Vector3f(-0.5f, 0.0f, -0.5f), new Vector3f(0.5f, 1.0f, 0.5f), new Vector3f(-5.1f, 0.0f, -5.0f),
-            new Vector3f(-5.0f, 5.0f, 5.0f), new Vector3f(5.0f, 0.0f, -5.0f), new Vector3f(5.1f, 5.0f, 5.0f),
-            new Vector3f(-5.0f, 0.0f, -5.1f), new Vector3f(5.0f, 5.0f, -5.0f), new Vector3f(-5.0f, 0.0f, 5.0f),
-            new Vector3f(5.0f, 5.0f, 5.1f), new Vector3f(-5.0f, 5.0f, -5.0f), new Vector3f(5.0f, 5.1f, 5.0f) };
+    private static Float3[] boxes = { new Float3(-5.0f, -0.1f, -5.0f), new Float3(5.0f, 0.0f, 5.0f),
+            new Float3(-0.5f, 0.0f, -0.5f), new Float3(0.5f, 1.0f, 0.5f), new Float3(-5.1f, 0.0f, -5.0f),
+            new Float3(-5.0f, 5.0f, 5.0f), new Float3(5.0f, 0.0f, -5.0f), new Float3(5.1f, 5.0f, 5.0f),
+            new Float3(-5.0f, 0.0f, -5.1f), new Float3(5.0f, 5.0f, -5.0f), new Float3(-5.0f, 0.0f, 5.0f),
+            new Float3(5.0f, 5.0f, 5.1f), new Float3(-5.0f, 5.0f, -5.0f), new Float3(5.0f, 5.1f, 5.0f) };
 
     private long window;
     private int width = 1024;
@@ -91,11 +91,11 @@ public class HybridDemo {
     private int frameNumber;
     private int bounceCount = 1;
 
-    private Matrix4f projMatrix = new Matrix4f();
-    private Matrix4x3f viewMatrix = new Matrix4x3f();
-    private Vector3f cameraPosition = new Vector3f();
-    private Vector3f cameraLookAt = new Vector3f(0.0f, 0.5f, 0.0f);
-    private Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    private Float4x4 projMatrix = new Float4x4();
+    private Float3x4 viewMatrix = new Float3x4();
+    private Float3 cameraPosition = new Float3();
+    private Float3 cameraLookAt = new Float3(0.0f, 0.5f, 0.0f);
+    private Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
     private FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLFWErrorCallback errCallback;
@@ -477,11 +477,11 @@ public class HybridDemo {
         }
 
         /* Rotate camera about Y axis. */
-        cameraPosition.set((float) sin(-currRotationAboutY) * 3.0f, 2.0f, (float) cos(-currRotationAboutY) * 3.0f);
-        viewMatrix.setLookAt(cameraPosition, cameraLookAt, cameraUp);
+        cameraPosition = new Float3((float) sin(-currRotationAboutY) * 3.0f, 2.0f, (float) cos(-currRotationAboutY) * 3.0f);
+        viewMatrix = Float3x4.makeLookAt(cameraPosition, cameraLookAt, cameraUp);
 
         if (resetFramebuffer) {
-            projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
+            projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
             resizeFramebufferTexture();
             resetFramebuffer = false;
         }
@@ -496,8 +496,8 @@ public class HybridDemo {
         glUseProgram(rasterProgram);
 
         /* Update matrices in shader */
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.get4x4(matrixBuffer));
-        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.get(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
+        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
 
         /* Rasterize the boxes into the FBO */
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);

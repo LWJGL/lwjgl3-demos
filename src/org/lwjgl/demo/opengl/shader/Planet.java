@@ -4,8 +4,8 @@
  */
 package org.lwjgl.demo.opengl.shader;
 
-import static org.joml.Math.*;
-import static org.joml.SimplexNoise.noise;
+import static org.joml2.Math.*;
+import static org.lwjgl.demo.util.SimplexNoise.noise;
 import static org.lwjgl.demo.opengl.util.DemoUtils.createShader;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33C.*;
@@ -18,7 +18,6 @@ import java.nio.*;
 
 import org.joml2.*;
 import org.joml2.Math;
-import org.joml.*;
 import org.lwjgl.glfw.GLFWFramebufferSizeCallback;
 import org.lwjgl.glfw.GLFWKeyCallback;
 import org.lwjgl.glfw.GLFWVidMode;

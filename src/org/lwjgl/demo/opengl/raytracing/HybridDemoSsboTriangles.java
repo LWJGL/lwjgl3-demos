@@ -14,9 +14,9 @@ import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.opengl.NVDrawTexture;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -92,11 +92,11 @@ public class HybridDemoSsboTriangles {
 
     private float cameraRadius = 4.0f;
     private float cameraHeight = 2.0f;
-    private Matrix4x3f viewMatrix = new Matrix4x3f();
-    private Matrix4f projMatrix = new Matrix4f();
-    private Vector3f cameraPosition = new Vector3f(0.0f, 0.0f, 0.0f);
-    private Vector3f cameraLookAt = new Vector3f(-0.2f, 0.25f, -0.2f);
-    private Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    private Float3x4 viewMatrix = new Float3x4();
+    private Float4x4 projMatrix = new Float4x4();
+    private Float3 cameraPosition = new Float3(0.0f, 0.0f, 0.0f);
+    private Float3 cameraLookAt = new Float3(-0.2f, 0.25f, -0.2f);
+    private Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
     private FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLFWErrorCallback errCallback;
@@ -251,8 +251,8 @@ public class HybridDemoSsboTriangles {
      * Java-pendant of the GLSL struct 'object' in the compute shader 'hybridSsboTriangle.glsl'.
      */
     public static class GPUObject {
-        public Vector3f min;
-        public Vector3f max;
+        public Float3 min;
+        public Float3 max;
         public int first;
         public int count;
     }
@@ -541,9 +541,9 @@ public class HybridDemoSsboTriangles {
         }
 
         /* Rotate camera about Y axis. */
-        cameraPosition.set((float) sin(-currRotationAboutY) * cameraRadius, cameraHeight, (float) cos(-currRotationAboutY) * cameraRadius);
-        projMatrix.setPerspective((float) Math.toRadians(30.0f), (float) width / height, 0.01f, 100.0f);
-        viewMatrix.setLookAt(cameraPosition, cameraLookAt, cameraUp);
+        cameraPosition = new Float3((float) sin(-currRotationAboutY) * cameraRadius, cameraHeight, (float) cos(-currRotationAboutY) * cameraRadius);
+        projMatrix = Float4x4.makePerspective((float) Math.toRadians(30.0f), (float) width / height, 0.01f, 100.0f);
+        viewMatrix = Float3x4.makeLookAt(cameraPosition, cameraLookAt, cameraUp);
 
         if (resetFramebuffer) {
             resizeFramebufferTexture();
@@ -560,8 +560,8 @@ public class HybridDemoSsboTriangles {
         glUseProgram(rasterProgram);
 
         /* Update matrices in shader */
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.get4x4(matrixBuffer));
-        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.get(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
+        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
 
         /* Rasterize the boxes into the FBO */
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);

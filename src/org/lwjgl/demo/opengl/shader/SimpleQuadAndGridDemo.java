@@ -4,8 +4,8 @@
  */
 package org.lwjgl.demo.opengl.shader;
 
-import org.joml.Matrix4f;
-import org.joml.Quaternionf;
+import org.joml2.Float4x4;
+import org.joml2.FloatQuat;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.GL;
@@ -32,7 +32,7 @@ public class SimpleQuadAndGridDemo {
     Object lock = new Object();
     boolean destroyed;
 
-    Matrix4f viewProjMatrix = new Matrix4f();
+    Float4x4 viewProjMatrix = new Float4x4();
     FloatBuffer fb = BufferUtils.createFloatBuffer(16);
 
     void run() {
@@ -175,7 +175,7 @@ public class SimpleQuadAndGridDemo {
         long lastTime = System.nanoTime();
 
         /* Quaternion to rotate the cube */
-        Quaternionf q = new Quaternionf();
+        FloatQuat q = new FloatQuat();
 
         while (!destroyed) {
             long thisTime = System.nanoTime();
@@ -186,24 +186,25 @@ public class SimpleQuadAndGridDemo {
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
             // Create a view-projection matrix
-            viewProjMatrix.setPerspective((float) Math.toRadians(45.0f),
-                                          (float) width / height, 0.01f, 100.0f)
-                          .lookAt(0.0f, 4.0f, 10.0f,
-                                  0.0f, 0.5f, 0.0f,
-                                  0.0f, 1.0f, 0.0f);
+            viewProjMatrix = Float4x4.makePerspective((float) Math.toRadians(45.0f),
+                                                      (float) width / height, 0.01f, 100.0f)
+                                     .lookAt(0.0f, 4.0f, 10.0f,
+                                             0.0f, 0.5f, 0.0f,
+                                             0.0f, 1.0f, 0.0f);
             // Upload the matrix stored in the FloatBuffer to the
             // shader uniform.
-            glUniformMatrix4fv(matLocation, false, viewProjMatrix.get(fb));
+            glUniformMatrix4fv(matLocation, false, viewProjMatrix.storeCM(fb));
             // Render the grid without rotating
             glUniform3f(colorLocation, 0.3f, 0.3f, 0.3f);
             renderGrid();
 
             // rotate the cube (45 degrees per second)
             // and translate it by 0.5 in y
-            viewProjMatrix.translate(0.0f, 0.5f, 0.0f)
-                          .rotate(q.rotateY((float) Math.toRadians(45) * dt).normalize());
+            q = q.rotateY((float) Math.toRadians(45) * dt).normalize();
+            viewProjMatrix = viewProjMatrix.translate(0.0f, 0.5f, 0.0f)
+                                           .rotateQuat(q);
             // Upload the matrix
-            glUniformMatrix4fv(matLocation, false, viewProjMatrix.get(fb));
+            glUniformMatrix4fv(matLocation, false, viewProjMatrix.storeCM(fb));
 
             // Render solid cube with outlines
             glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);

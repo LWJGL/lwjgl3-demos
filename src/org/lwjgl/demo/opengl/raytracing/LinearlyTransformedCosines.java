@@ -10,9 +10,9 @@ import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -52,13 +52,12 @@ public class LinearlyTransformedCosines {
     private boolean mouseDown;
     private float roughness = 0.5f;
     private boolean[] keydown = new boolean[GLFW.GLFW_KEY_LAST + 1];
-    private Matrix4f projMatrix = new Matrix4f();
-    private Matrix4x3f viewMatrix = new Matrix4x3f();
-    private Matrix4f invViewProjMatrix = new Matrix4f();
-    private Vector3f tmpVector = new Vector3f();
-    private Vector3f cameraPosition = new Vector3f(-4.0f, 3.0f, -4.0f);
-    private Vector3f cameraLookAt = new Vector3f(0.0f, 0.5f, 0.0f);
-    private Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    private Float4x4 projMatrix = new Float4x4();
+    private Float3x4 viewMatrix = new Float3x4();
+    private Float4x4 invViewProjMatrix = new Float4x4();
+    private Float3 cameraPosition = new Float3(-4.0f, 3.0f, -4.0f);
+    private Float3 cameraLookAt = new Float3(0.0f, 0.5f, 0.0f);
+    private Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
 
     private GLFWErrorCallback errCallback;
     private GLFWKeyCallback keyCallback;
@@ -119,8 +118,9 @@ public class LinearlyTransformedCosines {
                 if (mouseDown) {
                     float deltaX = (float) x - LinearlyTransformedCosines.this.mouseX;
                     float deltaY = (float) y - LinearlyTransformedCosines.this.mouseY;
-                    LinearlyTransformedCosines.this.viewMatrix.rotateLocalY(deltaX * 0.01f);
-                    LinearlyTransformedCosines.this.viewMatrix.rotateLocalX(deltaY * 0.01f);
+                    LinearlyTransformedCosines.this.viewMatrix = LinearlyTransformedCosines.this.viewMatrix
+                            .preRotateY(deltaX * 0.01f)
+                            .preRotateX(deltaY * 0.01f);
                 }
                 LinearlyTransformedCosines.this.mouseX = (float) x;
                 LinearlyTransformedCosines.this.mouseY = (float) y;
@@ -147,7 +147,7 @@ public class LinearlyTransformedCosines {
         }
         GL.createCapabilities();
         debugProc = GLUtil.setupDebugMessageCallback();
-        viewMatrix.setLookAt(cameraPosition, cameraLookAt, cameraUp);
+        viewMatrix = Float3x4.makeLookAt(cameraPosition, cameraLookAt, cameraUp);
         createFramebufferTexture();
         createLtcMatTexture();
         createSampler();
@@ -257,51 +257,52 @@ public class LinearlyTransformedCosines {
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor = 3.0f;
         if (keydown[GLFW_KEY_W]) {
-            viewMatrix.translateLocal(0, 0, factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, factor * dt);
         }
         if (keydown[GLFW_KEY_S]) {
-            viewMatrix.translateLocal(0, 0, -factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, -factor * dt);
         }
         if (keydown[GLFW_KEY_A]) {
-            viewMatrix.translateLocal(factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(factor * dt, 0, 0);
         }
         if (keydown[GLFW_KEY_D]) {
-            viewMatrix.translateLocal(-factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(-factor * dt, 0, 0);
         }
         if (keydown[GLFW_KEY_Q]) {
-            viewMatrix.rotateLocalZ(-factor * dt);
+            viewMatrix = viewMatrix.preRotateZ(-factor * dt);
         }
         if (keydown[GLFW_KEY_E]) {
-            viewMatrix.rotateLocalZ(factor * dt);
+            viewMatrix = viewMatrix.preRotateZ(factor * dt);
         }
         if (keydown[GLFW_KEY_LEFT_CONTROL]) {
-            viewMatrix.translateLocal(0, factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, factor * dt, 0);
         }
         if (keydown[GLFW_KEY_SPACE]) {
-            viewMatrix.translateLocal(0, -factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, -factor * dt, 0);
         }
-        viewMatrix.withLookAtUp(0, 1, 0);
+        viewMatrix = viewMatrix.withLookAtUp(0, 1, 0);
     }
+
 
     private void trace() {
         glUseProgram(computeProgram);
         if (resetFramebuffer) {
-            projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 1f, 2f);
+            projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 1f, 2f);
             resizeFramebufferTexture();
             resetFramebuffer = false;
         }
         glUniform1f(roughnessUniform, roughness);
-        projMatrix.invertPerspectiveView(viewMatrix, invViewProjMatrix);
-        viewMatrix.origin(cameraPosition);
-        glUniform3f(eyeUniform, cameraPosition.x, cameraPosition.y, cameraPosition.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray00Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, 1, 0)).sub(cameraPosition);
-        glUniform3f(ray01Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray10Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, 1, 0)).sub(cameraPosition);
-        glUniform3f(ray11Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
+        invViewProjMatrix = projMatrix.invertPerspectiveView(viewMatrix);
+        cameraPosition = viewMatrix.origin();
+        glUniform3f(eyeUniform, cameraPosition.x(), cameraPosition.y(), cameraPosition.z());
+        Float3 ray = invViewProjMatrix.transformProject(-1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray00Uniform, ray.x(), ray.y(), ray.z());
+        ray = invViewProjMatrix.transformProject(-1, 1, 0).sub(cameraPosition);
+        glUniform3f(ray01Uniform, ray.x(), ray.y(), ray.z());
+        ray = invViewProjMatrix.transformProject(1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray10Uniform, ray.x(), ray.y(), ray.z());
+        ray = invViewProjMatrix.transformProject(1, 1, 0).sub(cameraPosition);
+        glUniform3f(ray11Uniform, ray.x(), ray.y(), ray.z());
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, ltcMatTexture);
         glBindSampler(0, sampler);

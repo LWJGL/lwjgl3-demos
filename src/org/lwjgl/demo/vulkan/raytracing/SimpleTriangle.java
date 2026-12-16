@@ -8,7 +8,7 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.IntStream.range;
-import static org.joml.Math.*;
+import static org.joml2.Math.*;
 import static org.lwjgl.demo.vulkan.VKUtil.*;
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
@@ -33,7 +33,7 @@ import java.nio.*;
 import java.util.*;
 import java.util.function.Consumer;
 
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.demo.util.DynamicByteBuffer;
 import org.lwjgl.system.*;
@@ -85,11 +85,10 @@ public class SimpleTriangle {
     private static AllocationAndBuffer[] rayTracingUbos;
     private static AllocationAndBuffer sbt;
     private static DescriptorSets rayTracingDescriptorSets;
-    private static final Matrix4f projMatrix = new Matrix4f();
-    private static final Matrix4x3f viewMatrix = new Matrix4x3f();
-    private static final Matrix4f invProjMatrix = new Matrix4f();
-    private static final Matrix4x3f invViewMatrix = new Matrix4x3f();
-    private static final Vector3f tmpv3 = new Vector3f();
+    private static Float4x4 projMatrix;
+    private static Float3x4 viewMatrix;
+    private static Float4x4 invProjMatrix;
+    private static Float3x4 invViewMatrix;
 
     private static void onKey(long window, int key, int scancode, int action, int mods) {
         if (key == GLFW_KEY_ESCAPE)
@@ -567,11 +566,11 @@ public class SimpleTriangle {
         }
     }
 
-    private static Vector2i determineSwapchainExtents(VkSurfaceCapabilitiesKHR surfCaps) {
+    private static Int2 determineSwapchainExtents(VkSurfaceCapabilitiesKHR surfCaps) {
         VkExtent2D extent = surfCaps.currentExtent();
-        Vector2i ret = new Vector2i(extent.width(), extent.height());
+        Int2 ret = new Int2(extent.width(), extent.height());
         if (extent.width() == -1) {
-            ret.set(max(min(1280, surfCaps.maxImageExtent().width()), surfCaps.minImageExtent().width()),
+            ret = new Int2(max(min(1280, surfCaps.maxImageExtent().width()), surfCaps.minImageExtent().width()),
                     max(min(720, surfCaps.maxImageExtent().height()), surfCaps.minImageExtent().height()));
         }
         return ret;
@@ -594,7 +593,7 @@ public class SimpleTriangle {
             if (pSurfaceCapabilities.maxImageCount() > 0)
                 imageCount = min(imageCount, pSurfaceCapabilities.maxImageCount());
             ColorFormatAndSpace surfaceFormat = determineSurfaceFormat(deviceAndQueueFamilies.physicalDevice, surface);
-            Vector2i swapchainExtents = determineSwapchainExtents(pSurfaceCapabilities);
+            Int2 swapchainExtents = determineSwapchainExtents(pSurfaceCapabilities);
             LongBuffer pSwapchain = stack.mallocLong(1);
             _CHECK_(vkCreateSwapchainKHR(device, VkSwapchainCreateInfoKHR
                 .calloc(stack)
@@ -603,7 +602,7 @@ public class SimpleTriangle {
                 .minImageCount(imageCount)
                 .imageFormat(surfaceFormat.colorFormat)
                 .imageColorSpace(surfaceFormat.colorSpace)
-                .imageExtent(e -> e.width(swapchainExtents.x).height(swapchainExtents.y))
+                .imageExtent(e -> e.width(swapchainExtents.x()).height(swapchainExtents.y()))
                 .imageArrayLayers(1)
                 .imageUsage(VK_IMAGE_USAGE_STORAGE_BIT) // <- for writing to in the raygen shader
                 .imageSharingMode(VK_SHARING_MODE_EXCLUSIVE)
@@ -644,7 +643,7 @@ public class SimpleTriangle {
                         "Failed to create image view");
                 imageViews[i] = pImageView.get(0);
             }
-            return new Swapchain(swapchain, images, imageViews, swapchainExtents.x, swapchainExtents.y);
+            return new Swapchain(swapchain, images, imageViews, swapchainExtents.x(), swapchainExtents.y());
         }
     }
 
@@ -1174,7 +1173,7 @@ public class SimpleTriangle {
                                    VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR)
                             .transform(VkTransformMatrixKHR
                                     .calloc(stack)
-                                    .matrix(new Matrix4x3f().getTransposed(stack.mallocFloat(12))))),
+                                    .matrix(new Float3x4().storeRM(stack.mallocFloat(12))))),
                     16, // <- VUID-vkCmdBuildAccelerationStructuresKHR-pInfos-03715
                     null);
 
@@ -1578,15 +1577,15 @@ public class SimpleTriangle {
     }
 
     private static void updateRayTracingUniformBufferObject(int idx) {
-        projMatrix.scaling(1, -1, 1).perspective(toRadians(45.0f), (float) windowAndCallbacks.width / windowAndCallbacks.height, 0.1f, 100.0f, true);
-        viewMatrix.setLookAt(0, 0, 10, 0, 0, 0, 0, 1, 0);
-        projMatrix.invert(invProjMatrix);
-        viewMatrix.invert(invViewMatrix);
-        invProjMatrix.transformProject(-1, -1, 0, 1, tmpv3).get(rayTracingUbos[idx].mapped);
-        invProjMatrix.transformProject(+1, -1, 0, 1, tmpv3).get(4*Float.BYTES, rayTracingUbos[idx].mapped);
-        invProjMatrix.transformProject(-1, +1, 0, 1, tmpv3).get(8*Float.BYTES, rayTracingUbos[idx].mapped);
-        invProjMatrix.transformProject(+1, +1, 0, 1, tmpv3).get(12*Float.BYTES, rayTracingUbos[idx].mapped);
-        invViewMatrix.get4x4(Float.BYTES * 16, rayTracingUbos[idx].mapped);
+        projMatrix = Float4x4.makeScaling(1, -1, 1).perspective(toRadians(45.0f), (float) windowAndCallbacks.width / windowAndCallbacks.height, 0.1f, 100.0f, DepthRange.ZERO_TO_ONE);
+        viewMatrix = Float3x4.makeLookAt(0, 0, 10, 0, 0, 0, 0, 1, 0);
+        invProjMatrix = projMatrix.invert();
+        invViewMatrix = viewMatrix.invert();
+        invProjMatrix.transformProject(-1, -1, 0).store(rayTracingUbos[idx].mapped);
+        invProjMatrix.transformProject(+1, -1, 0).storeAbsolute(4*Float.BYTES, rayTracingUbos[idx].mapped);
+        invProjMatrix.transformProject(-1, +1, 0).storeAbsolute(8*Float.BYTES, rayTracingUbos[idx].mapped);
+        invProjMatrix.transformProject(+1, +1, 0).storeAbsolute(12*Float.BYTES, rayTracingUbos[idx].mapped);
+        invViewMatrix.storeCM4x4Absolute(Float.BYTES * 16, rayTracingUbos[idx].mapped);
         rayTracingUbos[idx].flushMapped(0, Float.BYTES * 16 * 2);
     }
 

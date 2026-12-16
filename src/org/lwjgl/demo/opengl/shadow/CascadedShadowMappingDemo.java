@@ -18,8 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.demo.opengl.util.DemoUtils;
 import org.lwjgl.glfw.GLFWCursorPosCallback;
@@ -36,12 +36,12 @@ import org.lwjgl.system.Callback;
 import org.lwjgl.system.MemoryStack;
 
 /**
- * Cascaded shadow maps using {@link Matrix4f#perspectiveFrustumSlice(float, float, Matrix4f) JOML's perspectiveFrustumSlice}
- * and {@link Matrix4f#orthoCrop(org.joml.Matrix4fc, Matrix4f) orthoCrop}.
+ * Cascaded shadow maps using {@link Float4x4#perspectiveFrustumSlice(float, float) JOML's perspectiveFrustumSlice}
+ * and {@link Float4x4#orthoCrop(Float4x4) orthoCrop}.
  * <p>
  * The camera view frustum is split into {@link #NUM_CASCADES} depth slices. For each slice we build the
  * camera sub-frustum's view-projection, invert it (NDC cube -> world) and feed that to
- * {@code orthoCrop(lightView, dest)}, which returns an orthographic projection that tightly encloses the
+ * {@code orthoCrop(lightView)}, which returns an orthographic projection that tightly encloses the
  * slice as seen from the directional light. Each cascade's depth is rendered into one layer of a
  * {@code GL_TEXTURE_2D_ARRAY}, then sampled in the main pass with a {@code sampler2DArrayShadow} (3x3 PCF).
  *
@@ -54,39 +54,37 @@ public class CascadedShadowMappingDemo {
     private static final float NEAR = 0.1f, FAR = 250.0f;
     private static final float SHADOW_NEAR = 0.1f, SHADOW_FAR = 130.0f;
     private static final float LAMBDA = 0.6f; // practical-split blend (1 = fully logarithmic)
-    private static final Vector3f UP = new Vector3f(0, 1, 0);
+    private static final Float3 UP = new Float3(0, 1, 0);
 
     private long window;
     private int width = 1200, height = 800;
 
-    private final Vector3f target = new Vector3f(0.0f, 2.0f, 0.0f);
+    private final Float3 target = new Float3(0.0f, 2.0f, 0.0f);
     private float camYaw = 0.6f, camPitch = 0.5f, camDist = 42.0f;
     private double prevX, prevY;
     private boolean dragging;
 
-    private final Vector3f lightDir = new Vector3f(-0.5f, -1.3f, -0.4f);
+    private Float3 lightDir = new Float3(-0.5f, -1.3f, -0.4f);
     private boolean animateLight;
     private boolean visualizeCascades;
 
-    private final Matrix4f projMatrix = new Matrix4f();
-    private final Matrix4f viewMatrix = new Matrix4f();
-    private final Matrix4f camViewProj = new Matrix4f();
-    private final Matrix4f lightView = new Matrix4f();
-    private final Matrix4f biasMatrix = new Matrix4f(
-            0.5f, 0.0f, 0.0f, 0.0f,
-            0.0f, 0.5f, 0.0f, 0.0f,
-            0.0f, 0.0f, 0.5f, 0.0f,
-            0.5f, 0.5f, 0.5f, 1.0f);
-    private final Matrix4f invFrustum = new Matrix4f();
-    private final Matrix4f cropProj = new Matrix4f();
-    private final Matrix4f[] lightViewProj = new Matrix4f[NUM_CASCADES];
-    private final Matrix4f[] biasLightViewProj = new Matrix4f[NUM_CASCADES];
+    private Float4x4 projMatrix = new Float4x4();
+    private Float4x4 viewMatrix = new Float4x4();
+    private Float4x4 camViewProj = new Float4x4();
+    private Float4x4 lightView = new Float4x4();
+    private final Float4x4 biasMatrix = new Float4x4(
+            0.5f, 0.0f, 0.0f, 0.5f,
+            0.0f, 0.5f, 0.0f, 0.5f,
+            0.0f, 0.0f, 0.5f, 0.5f,
+            0.0f, 0.0f, 0.0f, 1.0f);
+    private final Float4x4[] lightViewProj = new Float4x4[NUM_CASCADES];
+    private final Float4x4[] biasLightViewProj = new Float4x4[NUM_CASCADES];
     private final float[] splitDist = new float[NUM_CASCADES + 1];
     private final float[] cascadeSplitFar = new float[NUM_CASCADES];
-    private final Vector3f eye = new Vector3f();
-    private final Vector3f tmp = new Vector3f();
-    private final Vector3f sceneMin = new Vector3f();
-    private final Vector3f sceneMax = new Vector3f();
+    private Float3 eye = new Float3();
+    private Float3 tmp = new Float3();
+    private Float3 sceneMin = new Float3();
+    private Float3 sceneMax = new Float3();
 
     private int vao, sceneVertexCount;
     private int depthProgram, shadeProgram;
@@ -107,8 +105,8 @@ public class CascadedShadowMappingDemo {
 
     private void init() throws IOException {
         for (int i = 0; i < NUM_CASCADES; i++) {
-            lightViewProj[i] = new Matrix4f();
-            biasLightViewProj[i] = new Matrix4f();
+            lightViewProj[i] = new Float4x4();
+            biasLightViewProj[i] = new Float4x4();
         }
 
         glfwSetErrorCallback(errCallback = GLFWErrorCallback.createPrint(System.err));
@@ -223,11 +221,11 @@ public class CascadedShadowMappingDemo {
     }
 
     private void createSceneVao() {
-        List<Vector3f> mins = new ArrayList<>();
-        List<Vector3f> maxs = new ArrayList<>();
+        List<Float3> mins = new ArrayList<>();
+        List<Float3> maxs = new ArrayList<>();
         // Ground
-        mins.add(new Vector3f(-60, -1, -60));
-        maxs.add(new Vector3f(60, 0, 60));
+        mins.add(new Float3(-60, -1, -60));
+        maxs.add(new Float3(60, 0, 60));
         // Boxes
         Random rnd = new Random(1234L);
         for (int i = 0; i < 48; i++) {
@@ -236,17 +234,17 @@ public class CascadedShadowMappingDemo {
             float hw = 0.8f + rnd.nextFloat() * 2.2f;
             float hd = 0.8f + rnd.nextFloat() * 2.2f;
             float h = 1.5f + rnd.nextFloat() * 6.5f;
-            mins.add(new Vector3f(cx - hw, 0, cz - hd));
-            maxs.add(new Vector3f(cx + hw, h, cz + hd));
+            mins.add(new Float3(cx - hw, 0, cz - hd));
+            maxs.add(new Float3(cx + hw, h, cz + hd));
         }
         int boxes = mins.size();
         sceneVertexCount = boxes * 6 * 6;
 
-        sceneMin.set(mins.get(0));
-        sceneMax.set(maxs.get(0));
+        sceneMin = mins.get(0);
+        sceneMax = maxs.get(0);
         for (int i = 1; i < boxes; i++) {
-            sceneMin.min(mins.get(i));
-            sceneMax.max(maxs.get(i));
+            sceneMin = sceneMin.min(mins.get(i));
+            sceneMax = sceneMax.max(maxs.get(i));
         }
 
         vao = glGenVertexArrays();
@@ -323,21 +321,21 @@ public class CascadedShadowMappingDemo {
     private void update(float time) {
         if (animateLight) {
             float a = time * 0.3f;
-            lightDir.set((float) Math.sin(a) * 0.6f, -1.3f, (float) Math.cos(a) * 0.6f);
+            lightDir = new Float3((float) Math.sin(a) * 0.6f, -1.3f, (float) Math.cos(a) * 0.6f);
         }
 
         float cp = (float) Math.cos(camPitch), sp = (float) Math.sin(camPitch);
         float cy = (float) Math.cos(camYaw), sy = (float) Math.sin(camYaw);
-        eye.set(target.x + camDist * cp * sy, target.y + camDist * sp, target.z + camDist * cp * cy);
+        eye = new Float3(target.x() + camDist * cp * sy, target.y() + camDist * sp, target.z() + camDist * cp * cy);
         float fovy = (float) Math.toRadians(45.0);
         float aspect = (float) width / height;
-        projMatrix.setPerspective(fovy, aspect, NEAR, FAR);
-        viewMatrix.setLookAt(eye, target, UP);
-        camViewProj.set(projMatrix).mul(viewMatrix);
+        projMatrix = Float4x4.makePerspective(fovy, aspect, NEAR, FAR);
+        viewMatrix = Float4x4.makeLookAt(eye, target, UP);
+        camViewProj = projMatrix.mul(viewMatrix);
 
-        tmp.set(lightDir).normalize();
-        lightView.setLookAt(target.x, target.y, target.z,
-                target.x + tmp.x, target.y + tmp.y, target.z + tmp.z, 0, 1, 0);
+        tmp = lightDir.normalize();
+        lightView = Float4x4.makeLookAt(target.x(), target.y(), target.z(),
+                target.x() + tmp.x(), target.y() + tmp.y(), target.z() + tmp.z(), 0, 1, 0);
 
         for (int i = 0; i <= NUM_CASCADES; i++) {
             float p = (float) i / NUM_CASCADES;
@@ -349,13 +347,13 @@ public class CascadedShadowMappingDemo {
         splitDist[NUM_CASCADES] = SHADOW_FAR;
 
         for (int i = 0; i < NUM_CASCADES; i++) {
-            projMatrix
-                .perspectiveFrustumSlice(splitDist[i], splitDist[i + 1], invFrustum)
+            lightViewProj[i] = projMatrix
+                .perspectiveFrustumSlice(splitDist[i], splitDist[i + 1])
                 .mul(viewMatrix)
                 .invert()
-                .orthoCrop(lightView, cropProj)
-                .mul(lightView, lightViewProj[i]);
-            biasMatrix.mul(lightViewProj[i], biasLightViewProj[i]);
+                .orthoCrop(lightView)
+                .mul(lightView);
+            biasLightViewProj[i] = biasMatrix.mul(lightViewProj[i]);
             cascadeSplitFar[i] = splitDist[i + 1];
         }
     }
@@ -371,7 +369,7 @@ public class CascadedShadowMappingDemo {
         for (int i = 0; i < NUM_CASCADES; i++) {
             glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, depthArray, 0, i);
             glClear(GL_DEPTH_BUFFER_BIT);
-            glUniformMatrix4fv(dpViewProj, false, lightViewProj[i].get(matrixBuffer));
+            glUniformMatrix4fv(dpViewProj, false, lightViewProj[i].storeCM(matrixBuffer));
             glDrawArrays(GL_TRIANGLES, 0, sceneVertexCount);
         }
         glBindVertexArray(0);
@@ -385,20 +383,20 @@ public class CascadedShadowMappingDemo {
         glViewport(0, 0, width, height);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glUseProgram(shadeProgram);
-        glUniformMatrix4fv(spViewProj, false, camViewProj.get(matrixBuffer));
-        glUniformMatrix4fv(spView, false, viewMatrix.get(matrixBuffer));
+        glUniformMatrix4fv(spViewProj, false, camViewProj.storeCM(matrixBuffer));
+        glUniformMatrix4fv(spView, false, viewMatrix.storeCM(matrixBuffer));
         try (MemoryStack s = stackPush()) {
             FloatBuffer mats = s.mallocFloat(16 * NUM_CASCADES);
             for (int i = 0; i < NUM_CASCADES; i++)
-                biasLightViewProj[i].get(16 * i, mats);
+                biasLightViewProj[i].storeCMAbsolute(16 * i, mats);
             glUniformMatrix4fv(spLightViewProj, false, mats);
             FloatBuffer sd = s.mallocFloat(NUM_CASCADES);
             for (int i = 0; i < NUM_CASCADES; i++)
                 sd.put(i, cascadeSplitFar[i]);
             glUniform1fv(spSplits, sd);
         }
-        tmp.set(lightDir).negate().normalize();
-        glUniform3f(spLightDir, tmp.x, tmp.y, tmp.z);
+        tmp = lightDir.negate().normalize();
+        glUniform3f(spLightDir, tmp.x(), tmp.y(), tmp.z());
         glUniform1i(spVisualize, visualizeCascades ? 1 : 0);
 
         glActiveTexture(GL_TEXTURE0);

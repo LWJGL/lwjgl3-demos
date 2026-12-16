@@ -4,8 +4,8 @@
  */
 package org.lwjgl.demo.opengl.transform;
 
-import org.joml.*;
-import org.joml.Math;
+import org.joml2.*;
+import org.joml2.Math;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
@@ -29,10 +29,10 @@ public class LwjglDemo {
     int height = 300;
 
     // JOML matrices
-    Matrix4f projMatrix = new Matrix4f();
-    Matrix4x3f viewMatrix = new Matrix4x3f();
-    Matrix4x3f modelMatrix = new Matrix4x3f();
-    Matrix4x3f modelViewMatrix = new Matrix4x3f();
+    Float4x4 projMatrix = new Float4x4();
+    Float3x4 viewMatrix = new Float3x4();
+    Float3x4 modelMatrix = new Float3x4();
+    Float3x4 modelViewMatrix = new Float3x4();
 
     // FloatBuffer for transferring matrices to OpenGL
     FloatBuffer fb = BufferUtils.createFloatBuffer(16);
@@ -148,20 +148,21 @@ public class LwjglDemo {
 
             // Build the projection matrix. Watch out here for integer division
             // when computing the aspect ratio!
-            projMatrix.setPerspective((float) Math.toRadians(40), (float) width / height, 0.01f, 100.0f);
+            projMatrix = Float4x4.makePerspective((float) Math.toRadians(40), (float) width / height, 0.01f, 100.0f);
             glMatrixMode(GL_PROJECTION);
-            glLoadMatrixf(projMatrix.get(fb));
+            glLoadMatrixf(projMatrix.storeCM(fb));
 
             // Set lookat view matrix
-            viewMatrix.setLookAt(0.0f, 4.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+            viewMatrix = Float3x4.makeLookAt(0.0f, 4.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f);
             glMatrixMode(GL_MODELVIEW);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
             // Render some grid of cubes at different x and z positions
             for (int x = -2; x <= 2; x++) {
                 for (int z = -2; z <= 2; z++) {
-                    modelMatrix.translation(x * 2.0f, 0, z * 2.0f).rotateY(angle * (float) Math.toRadians(90));
-                    glLoadMatrixf(viewMatrix.mul(modelMatrix, modelViewMatrix).get4x4(fb));
+                    modelMatrix = Float3x4.makeTranslation(x * 2.0f, 0, z * 2.0f).rotateY(angle * (float) Math.toRadians(90));
+                    modelViewMatrix = viewMatrix.mul(modelMatrix);
+                    glLoadMatrixf(modelViewMatrix.storeCM4x4(fb));
                     renderCube();
                 }
             }

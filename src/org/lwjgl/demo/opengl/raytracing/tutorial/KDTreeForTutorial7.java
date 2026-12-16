@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-import org.joml.Vector3f;
+import org.joml2.Float3;
 
 /**
  * A very nice and actually working KD-tree implementation taken from the
@@ -49,51 +49,54 @@ public class KDTreeForTutorial7 {
         }
     }
 
+
+
+
     public static class Box {
-        public Vector3f min;
-        public Vector3f max;
+        public Float3 min;
+        public Float3 max;
 
         public Box() {
         }
 
-        public Box(Vector3f min, Vector3f max) {
-            this.min = new Vector3f(min);
-            this.max = new Vector3f(max);
+        public Box(Float3 min, Float3 max) {
+            this.min = min;
+            this.max = max;
         }
 
         public Box(Box bbox) {
-            this.min = new Vector3f(bbox.min);
-            this.max = new Vector3f(bbox.max);
+            this.min = bbox.min;
+            this.max = bbox.max;
         }
 
         public void setMax(int splitAxis, float splitPlane) {
-            max.setComponent(splitAxis, splitPlane);
+            max = max.withComponent(splitAxis, splitPlane);
         }
 
         public void setMin(int splitAxis, float splitPlane) {
-            min.setComponent(splitAxis, splitPlane);
+            min = min.withComponent(splitAxis, splitPlane);
         }
 
         public boolean intersectsWithBox(Box box) {
             if (box == null) {
                 return false;
             }
-            if (max.x < box.min.x) {
+            if (max.x() < box.min.x()) {
                 return false;
             }
-            if (max.y < box.min.y) {
+            if (max.y() < box.min.y()) {
                 return false;
             }
-            if (max.z < box.min.z) {
+            if (max.z() < box.min.z()) {
                 return false;
             }
-            if (min.x > box.max.x) {
+            if (min.x() > box.max.x()) {
                 return false;
             }
-            if (min.y > box.max.y) {
+            if (min.y() > box.max.y()) {
                 return false;
             }
-            if (min.z > box.max.z) {
+            if (min.z() > box.max.z()) {
                 return false;
             }
             return true;
@@ -284,8 +287,8 @@ public class KDTreeForTutorial7 {
         }
         Box bb = node.boundingBox;
         int nPrims = node.triangles.size();
-        Vector3f costvector = new Vector3f(bb.max).sub(bb.min);
-        int ax = costvector.maxComponent();
+        Float3 costvector = bb.max.sub(bb.min);
+        int ax = costvector.maxAbsIndex();
         float box_width = costvector.get(ax);
         if (box_width <= EPSILON) {
             node.splitAxis = -1;

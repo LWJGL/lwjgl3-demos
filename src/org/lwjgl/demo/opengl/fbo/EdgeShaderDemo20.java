@@ -11,9 +11,9 @@ import static org.lwjgl.system.MemoryUtil.*;
 import static org.lwjgl.opengl.EXTFramebufferObject.*;
 import java.io.IOException;
 import java.nio.*;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
+import org.joml2.Float3x3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.demo.util.WavefrontMeshLoader;
 import org.lwjgl.demo.util.WavefrontMeshLoader.Mesh;
@@ -66,9 +66,9 @@ public class EdgeShaderDemo20 {
     boolean outlineOnly;
     boolean showEdge = true;
 
-    Matrix4x3f viewMatrix = new Matrix4x3f();
-    Matrix4f projMatrix = new Matrix4f();
-    Matrix3f normalMatrix = new Matrix3f();
+    Float3x4 viewMatrix = new Float3x4();
+    Float4x4 projMatrix = new Float4x4();
+    Float3x3 normalMatrix = new Float3x3();
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLCapabilities caps;
@@ -322,14 +322,14 @@ public class EdgeShaderDemo20 {
         angle += diff;
         lastTime = thisTime;
 
-        projMatrix.setPerspective((float) Math.toRadians(30), (float) width / height, 0.01f, 50.0f);
-        viewMatrix.setLookAt(
+        projMatrix = Float4x4.makePerspective((float) Math.toRadians(30), (float) width / height, 0.01f, 50.0f);
+        viewMatrix = Float3x4.makeLookAt(
                 0.0f, 2.0f, 7.0f,
                 0.0f, 0.0f, 0.0f,
                 0.0f, 1.0f, 0.0f)
                   .rotateY(angle / 2.0f)
                   .rotateX(angle / 8.0f);
-        viewMatrix.normal(normalMatrix);
+        normalMatrix = viewMatrix.normal();
 
         if (resize) {
             createTex();
@@ -345,9 +345,9 @@ public class EdgeShaderDemo20 {
         glEnable(GL_DEPTH_TEST);
         glUseProgram(this.normalProgram);
 
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.get4x4(matrixBuffer));
-        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.get(matrixBuffer));
-        glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.get(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
+        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
+        glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.storeCM(matrixBuffer));
 
         glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, fbo);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);

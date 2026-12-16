@@ -4,9 +4,9 @@
  */
 package org.lwjgl.demo.bgfx;
 
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 import org.lwjgl.bgfx.BGFXVertexLayout;
 import org.lwjgl.system.MemoryUtil;
 
@@ -57,11 +57,10 @@ public class Cubes extends Demo {
     private short ibh;
     private short program;
 
-    private Matrix4x3f view = new Matrix4x3f();
+    private Float3x4 view;
     private FloatBuffer viewBuf;
-    private Matrix4f proj = new Matrix4f();
+    private Float4x4 proj;
     private FloatBuffer projBuf;
-    private Matrix4x3f model = new Matrix4x3f();
     private FloatBuffer modelBuf;
 
     public static void main(String[] args) {
@@ -100,16 +99,16 @@ public class Cubes extends Demo {
         bgfx_dbg_text_printf(0, 2, 0x6f, "Description: Rendering simple static mesh.");
         bgfx_dbg_text_printf(0, 3, 0x0f, String.format("Frame: %7.3f[ms]", frameTime));
 
-        BGFXDemoUtil.lookAt(new Vector3f(0.0f, 0.0f, 0.0f), new Vector3f(0.0f, 0.0f, -35.0f), view);
-        BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f, proj);
+        view = BGFXDemoUtil.lookAt(new Float3(0.0f, 0.0f, 0.0f), new Float3(0.0f, 0.0f, -35.0f));
+        proj = BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f);
 
-        bgfx_set_view_transform(0, view.get4x4(viewBuf), proj.get(projBuf));
+        bgfx_set_view_transform(0, view.storeCM4x4(viewBuf), proj.storeCM(projBuf));
 
         long encoder = bgfx_encoder_begin(false);
         for (int yy = 0; yy < 11; ++yy) {
             for (int xx = 0; xx < 11; ++xx) {
                 bgfx_encoder_set_transform(encoder,
-                    model.translation(
+                    Float3x4.makeTranslation(
                               -15.0f + xx * 3.0f,
                               -15.0f + yy * 3.0f,
                               0.0f)
@@ -117,7 +116,7 @@ public class Cubes extends Demo {
                               time + xx * 0.21f,
                               time + yy * 0.37f,
                               0.0f)
-                         .get4x4(modelBuf));
+                         .storeCM4x4(modelBuf));
 
                 bgfx_encoder_set_vertex_buffer(encoder, 0, vbh, 0, 8);
                 bgfx_encoder_set_index_buffer(encoder, ibh, 0, 36);

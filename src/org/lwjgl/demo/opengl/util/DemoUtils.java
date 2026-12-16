@@ -4,7 +4,7 @@
  */
 package org.lwjgl.demo.opengl.util;
 
-import org.joml.Vector3f;
+import org.joml2.Float3;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.PointerBuffer;
 
@@ -24,8 +24,8 @@ import static org.lwjgl.system.MemoryUtil.*;
  */
 public class DemoUtils {
 
-    private static final Vector3f VECTOR_MINUS_ONE = new Vector3f(-1.0f, -1.0f, -1.0f);
-    private static final Vector3f VECTOR_PLUS_ONE = new Vector3f(1.0f, 1.0f, 1.0f);
+    private static final Float3 VECTOR_MINUS_ONE = new Float3(-1.0f, -1.0f, -1.0f);
+    private static final Float3 VECTOR_PLUS_ONE = new Float3(1.0f, 1.0f, 1.0f);
 
     /**
      * Write the vertices (position and normal) of an axis-aligned unit box into
@@ -51,49 +51,49 @@ public class DemoUtils {
      *            the {@link FloatBuffer} receiving the vertex position and
      *            normal
      */
-    public static void triangulateBox(Vector3f min, Vector3f max, FloatBuffer fv) {
+    public static void triangulateBox(Float3 min, Float3 max, FloatBuffer fv) {
         /* Front face */
-        fv.put(min.x).put(min.y).put(max.z).put(0.0f).put(0.0f).put(1.0f);
-        fv.put(max.x).put(min.y).put(max.z).put(0.0f).put(0.0f).put(1.0f);
-        fv.put(max.x).put(max.y).put(max.z).put(0.0f).put(0.0f).put(1.0f);
-        fv.put(max.x).put(max.y).put(max.z).put(0.0f).put(0.0f).put(1.0f);
-        fv.put(min.x).put(max.y).put(max.z).put(0.0f).put(0.0f).put(1.0f);
-        fv.put(min.x).put(min.y).put(max.z).put(0.0f).put(0.0f).put(1.0f);
+        fv.put(min.x()).put(min.y()).put(max.z()).put(0.0f).put(0.0f).put(1.0f);
+        fv.put(max.x()).put(min.y()).put(max.z()).put(0.0f).put(0.0f).put(1.0f);
+        fv.put(max.x()).put(max.y()).put(max.z()).put(0.0f).put(0.0f).put(1.0f);
+        fv.put(max.x()).put(max.y()).put(max.z()).put(0.0f).put(0.0f).put(1.0f);
+        fv.put(min.x()).put(max.y()).put(max.z()).put(0.0f).put(0.0f).put(1.0f);
+        fv.put(min.x()).put(min.y()).put(max.z()).put(0.0f).put(0.0f).put(1.0f);
         /* Back face */
-        fv.put(max.x).put(min.y).put(min.z).put(0.0f).put(0.0f).put(-1.0f);
-        fv.put(min.x).put(min.y).put(min.z).put(0.0f).put(0.0f).put(-1.0f);
-        fv.put(min.x).put(max.y).put(min.z).put(0.0f).put(0.0f).put(-1.0f);
-        fv.put(min.x).put(max.y).put(min.z).put(0.0f).put(0.0f).put(-1.0f);
-        fv.put(max.x).put(max.y).put(min.z).put(0.0f).put(0.0f).put(-1.0f);
-        fv.put(max.x).put(min.y).put(min.z).put(0.0f).put(0.0f).put(-1.0f);
+        fv.put(max.x()).put(min.y()).put(min.z()).put(0.0f).put(0.0f).put(-1.0f);
+        fv.put(min.x()).put(min.y()).put(min.z()).put(0.0f).put(0.0f).put(-1.0f);
+        fv.put(min.x()).put(max.y()).put(min.z()).put(0.0f).put(0.0f).put(-1.0f);
+        fv.put(min.x()).put(max.y()).put(min.z()).put(0.0f).put(0.0f).put(-1.0f);
+        fv.put(max.x()).put(max.y()).put(min.z()).put(0.0f).put(0.0f).put(-1.0f);
+        fv.put(max.x()).put(min.y()).put(min.z()).put(0.0f).put(0.0f).put(-1.0f);
         /* Left face */
-        fv.put(min.x).put(min.y).put(min.z).put(-1.0f).put(0.0f).put(0.0f);
-        fv.put(min.x).put(min.y).put(max.z).put(-1.0f).put(0.0f).put(0.0f);
-        fv.put(min.x).put(max.y).put(max.z).put(-1.0f).put(0.0f).put(0.0f);
-        fv.put(min.x).put(max.y).put(max.z).put(-1.0f).put(0.0f).put(0.0f);
-        fv.put(min.x).put(max.y).put(min.z).put(-1.0f).put(0.0f).put(0.0f);
-        fv.put(min.x).put(min.y).put(min.z).put(-1.0f).put(0.0f).put(0.0f);
+        fv.put(min.x()).put(min.y()).put(min.z()).put(-1.0f).put(0.0f).put(0.0f);
+        fv.put(min.x()).put(min.y()).put(max.z()).put(-1.0f).put(0.0f).put(0.0f);
+        fv.put(min.x()).put(max.y()).put(max.z()).put(-1.0f).put(0.0f).put(0.0f);
+        fv.put(min.x()).put(max.y()).put(max.z()).put(-1.0f).put(0.0f).put(0.0f);
+        fv.put(min.x()).put(max.y()).put(min.z()).put(-1.0f).put(0.0f).put(0.0f);
+        fv.put(min.x()).put(min.y()).put(min.z()).put(-1.0f).put(0.0f).put(0.0f);
         /* Right face */
-        fv.put(max.x).put(min.y).put(max.z).put(1.0f).put(0.0f).put(0.0f);
-        fv.put(max.x).put(min.y).put(min.z).put(1.0f).put(0.0f).put(0.0f);
-        fv.put(max.x).put(max.y).put(min.z).put(1.0f).put(0.0f).put(0.0f);
-        fv.put(max.x).put(max.y).put(min.z).put(1.0f).put(0.0f).put(0.0f);
-        fv.put(max.x).put(max.y).put(max.z).put(1.0f).put(0.0f).put(0.0f);
-        fv.put(max.x).put(min.y).put(max.z).put(1.0f).put(0.0f).put(0.0f);
+        fv.put(max.x()).put(min.y()).put(max.z()).put(1.0f).put(0.0f).put(0.0f);
+        fv.put(max.x()).put(min.y()).put(min.z()).put(1.0f).put(0.0f).put(0.0f);
+        fv.put(max.x()).put(max.y()).put(min.z()).put(1.0f).put(0.0f).put(0.0f);
+        fv.put(max.x()).put(max.y()).put(min.z()).put(1.0f).put(0.0f).put(0.0f);
+        fv.put(max.x()).put(max.y()).put(max.z()).put(1.0f).put(0.0f).put(0.0f);
+        fv.put(max.x()).put(min.y()).put(max.z()).put(1.0f).put(0.0f).put(0.0f);
         /* Top face */
-        fv.put(min.x).put(max.y).put(max.z).put(0.0f).put(1.0f).put(0.0f);
-        fv.put(max.x).put(max.y).put(max.z).put(0.0f).put(1.0f).put(0.0f);
-        fv.put(max.x).put(max.y).put(min.z).put(0.0f).put(1.0f).put(0.0f);
-        fv.put(max.x).put(max.y).put(min.z).put(0.0f).put(1.0f).put(0.0f);
-        fv.put(min.x).put(max.y).put(min.z).put(0.0f).put(1.0f).put(0.0f);
-        fv.put(min.x).put(max.y).put(max.z).put(0.0f).put(1.0f).put(0.0f);
+        fv.put(min.x()).put(max.y()).put(max.z()).put(0.0f).put(1.0f).put(0.0f);
+        fv.put(max.x()).put(max.y()).put(max.z()).put(0.0f).put(1.0f).put(0.0f);
+        fv.put(max.x()).put(max.y()).put(min.z()).put(0.0f).put(1.0f).put(0.0f);
+        fv.put(max.x()).put(max.y()).put(min.z()).put(0.0f).put(1.0f).put(0.0f);
+        fv.put(min.x()).put(max.y()).put(min.z()).put(0.0f).put(1.0f).put(0.0f);
+        fv.put(min.x()).put(max.y()).put(max.z()).put(0.0f).put(1.0f).put(0.0f);
         /* Bottom face */
-        fv.put(min.x).put(min.y).put(min.z).put(0.0f).put(-1.0f).put(0.0f);
-        fv.put(max.x).put(min.y).put(min.z).put(0.0f).put(-1.0f).put(0.0f);
-        fv.put(max.x).put(min.y).put(max.z).put(0.0f).put(-1.0f).put(0.0f);
-        fv.put(max.x).put(min.y).put(max.z).put(0.0f).put(-1.0f).put(0.0f);
-        fv.put(min.x).put(min.y).put(max.z).put(0.0f).put(-1.0f).put(0.0f);
-        fv.put(min.x).put(min.y).put(min.z).put(0.0f).put(-1.0f).put(0.0f);
+        fv.put(min.x()).put(min.y()).put(min.z()).put(0.0f).put(-1.0f).put(0.0f);
+        fv.put(max.x()).put(min.y()).put(min.z()).put(0.0f).put(-1.0f).put(0.0f);
+        fv.put(max.x()).put(min.y()).put(max.z()).put(0.0f).put(-1.0f).put(0.0f);
+        fv.put(max.x()).put(min.y()).put(max.z()).put(0.0f).put(-1.0f).put(0.0f);
+        fv.put(min.x()).put(min.y()).put(max.z()).put(0.0f).put(-1.0f).put(0.0f);
+        fv.put(min.x()).put(min.y()).put(min.z()).put(0.0f).put(-1.0f).put(0.0f);
     }
 
     /**

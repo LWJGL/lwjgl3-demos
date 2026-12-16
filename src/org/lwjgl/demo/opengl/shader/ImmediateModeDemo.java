@@ -10,7 +10,7 @@ import static org.lwjgl.opengl.GL20.*;
 import static org.lwjgl.system.MemoryUtil.*;
 import java.io.IOException;
 import java.nio.*;
-import org.joml.Matrix3f;
+import org.joml2.Float3x3;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.glfw.GLFWFramebufferSizeCallback;
@@ -42,7 +42,7 @@ public class ImmediateModeDemo {
     Callback debugProc;
 
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(9);
-    Matrix3f transform = new Matrix3f();
+    Float3x3 transform = new Float3x3();
 
     void init() throws IOException {
         glfwSetErrorCallback(errCallback = new GLFWErrorCallback() {
@@ -155,11 +155,11 @@ public class ImmediateModeDemo {
 
         // Build some transformation matrix
         float invAspect = (float) height / width;
-        transform.scaling(invAspect, 1, 1) // correct the aspect ratio with some scaling
-                 .rotateZ(angle * (float) Math.toRadians(45)) // rotate 45 degrees per second
-                 .scale(0.5f); // make everything a bit smaller
+        transform = Float3x3.makeScaling(invAspect, 1) // correct the aspect ratio with some scaling
+                            .rotateZ(angle * (float) Math.toRadians(45)) // rotate 45 degrees per second
+                            .scale(0.5f); // make everything a bit smaller
         // and upload it to the shader
-        glUniformMatrix3fv(transformUniform, false, transform.get(matrixBuffer));
+        glUniformMatrix3fv(transformUniform, false, transform.storeCM(matrixBuffer));
 
         // draw some quad
         glBegin(GL_QUADS);

@@ -15,7 +15,7 @@ import java.io.*;
 import java.lang.Math;
 import java.nio.*;
 
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.*;
@@ -40,7 +40,7 @@ public class SimpleTexturedSphere {
     int sphereProgram_inputTextureCoords;
     int sphereProgram_matrixUniform;
 
-    Matrix4f m = new Matrix4f();
+    Float4x4 m = new Float4x4();
     FloatBuffer matrixBuffer = MemoryUtil.memAllocFloat(16);
     float time;
 
@@ -179,17 +179,17 @@ public class SimpleTexturedSphere {
 
     void update(float elapsedTime) {
         time += elapsedTime;
-        m.setPerspective((float) Math.toRadians(45), (float) width / height, 0.1f, 10.0f)
-         .lookAt(0, 1, 3,
-                 0, 0, 0,
-                 0, 1, 0)
-         .rotateY(time * 0.2f);
+        m = Float4x4.makePerspective((float) Math.toRadians(45), (float) width / height, 0.1f, 10.0f)
+                    .lookAt(0, 1, 3,
+                            0, 0, 0,
+                            0, 1, 0)
+                    .rotateY(time * 0.2f);
     }
 
     void render() {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glUseProgram(sphereProgram);
-        glUniformMatrix4fv(sphereProgram_matrixUniform, false, m.get(matrixBuffer));
+        glUniformMatrix4fv(sphereProgram_matrixUniform, false, m.storeCM(matrixBuffer));
         glBindVertexArray(vao);
         glDrawElements(GL_TRIANGLES, (rings - 1) * (sectors - 1) * 6, GL_UNSIGNED_INT, 0L);
         glBindVertexArray(0);

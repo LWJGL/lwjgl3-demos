@@ -4,7 +4,7 @@
  */
 package org.lwjgl.demo.opengl.shader;
 
-import org.joml.Matrix4f;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
@@ -33,7 +33,7 @@ public class InfinitePlaneDemo {
     private int width = 1200;
     private int height = 800;
 
-    private final Matrix4f viewProjMatrix = new Matrix4f();
+    private Float4x4 viewProjMatrix = new Float4x4();
     private final FloatBuffer fb = BufferUtils.createFloatBuffer(16);
 
     private void run() {
@@ -167,13 +167,13 @@ public class InfinitePlaneDemo {
             glViewport(0, 0, width, height);
             glClear(GL_COLOR_BUFFER_BIT);
 
-            viewProjMatrix.setPerspective((float) Math.toRadians(60.0), (float) width / height, 0.1f, Float.POSITIVE_INFINITY)
-                          .rotateX(0.1f)
-                          .rotateY(angle)
-                          .rotateZ((float) Math.sin(angle*4) * 0.1f)
-                          .translate(0, -4, -z);
+            viewProjMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0), (float) width / height, 0.1f, Float.POSITIVE_INFINITY, 1e-6f)
+                                     .rotateX(0.1f)
+                                     .rotateY(angle)
+                                     .rotateZ((float) Math.sin(angle*4) * 0.1f)
+                                     .translate(0, -4, -z);
 
-            glUniformMatrix4fvARB(matLocation, false, viewProjMatrix.get(fb));
+            glUniformMatrix4fvARB(matLocation, false, viewProjMatrix.storeCM(fb));
             glCallList(grid);
             glfwSwapBuffers(window);
         }

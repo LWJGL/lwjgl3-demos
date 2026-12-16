@@ -11,9 +11,9 @@ import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float4x4;
+import org.joml2.Float3x4;
+import org.joml2.Float3;
 
 import java.io.IOException;
 import java.nio.IntBuffer;
@@ -119,13 +119,12 @@ public class Tutorial1 {
     private float currRotationAboutY;
     private float rotationAboutY;
 
-    private Matrix4f projMatrix = new Matrix4f();
-    private Matrix4x3f viewMatrix = new Matrix4x3f();
-    private Matrix4f invViewProjMatrix = new Matrix4f();
-    private Vector3f tmpVector = new Vector3f();
-    private Vector3f cameraPosition = new Vector3f();
-    private Vector3f cameraLookAt = new Vector3f(0.0f, 0.5f, 0.0f);
-    private Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    private Float4x4 projMatrix = new Float4x4();
+    private Float3x4 viewMatrix = new Float3x4();
+    private Float4x4 invViewProjMatrix = new Float4x4();
+    private Float3 cameraPosition = new Float3();
+    private Float3 cameraLookAt = new Float3(0.0f, 0.5f, 0.0f);
+    private Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
 
     /*
      * All the GLFW callbacks we use to detect certain events, such as keyboard and
@@ -392,8 +391,8 @@ public class Tutorial1 {
         }
 
         /* Rotate camera about Y axis. */
-        cameraPosition.set((float) sin(-currRotationAboutY) * 3.0f, 2.0f, (float) cos(-currRotationAboutY) * 3.0f);
-        viewMatrix.setLookAt(cameraPosition, cameraLookAt, cameraUp);
+        cameraPosition = new Float3((float) sin(-currRotationAboutY) * 3.0f, 2.0f, (float) cos(-currRotationAboutY) * 3.0f);
+        viewMatrix = Float3x4.makeLookAt(cameraPosition, cameraLookAt, cameraUp);
 
         /*
          * If the framebuffer size has changed, because the GLFW window was resized, we
@@ -401,7 +400,7 @@ public class Tutorial1 {
          * texture.
          */
         if (resetFramebuffer) {
-            projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 1f, 2f);
+            projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 1f, 2f);
             resizeFramebufferTexture();
             resetFramebuffer = false;
         }
@@ -409,22 +408,22 @@ public class Tutorial1 {
          * Invert the view-projection matrix to unproject NDC-space coordinates to
          * world-space vectors. See next few statements.
          */
-        projMatrix.invertPerspectiveView(viewMatrix, invViewProjMatrix);
+        invViewProjMatrix = projMatrix.invertPerspectiveView(viewMatrix);
 
         /*
          * Compute and set the view frustum corner rays in the shader for the shader to
          * compute the direction from the eye through a framebuffer's pixel center for a
          * given shader work item.
          */
-        glUniform3f(eyeUniform, cameraPosition.x, cameraPosition.y, cameraPosition.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray00Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, 1, 0)).sub(cameraPosition);
-        glUniform3f(ray01Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray10Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, 1, 0)).sub(cameraPosition);
-        glUniform3f(ray11Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
+        glUniform3f(eyeUniform, cameraPosition.x(), cameraPosition.y(), cameraPosition.z());
+        Float3 ray00 = invViewProjMatrix.transformProject(-1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray00Uniform, ray00.x(), ray00.y(), ray00.z());
+        Float3 ray01 = invViewProjMatrix.transformProject(-1, 1, 0).sub(cameraPosition);
+        glUniform3f(ray01Uniform, ray01.x(), ray01.y(), ray01.z());
+        Float3 ray10 = invViewProjMatrix.transformProject(1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray10Uniform, ray10.x(), ray10.y(), ray10.z());
+        Float3 ray11 = invViewProjMatrix.transformProject(1, 1, 0).sub(cameraPosition);
+        glUniform3f(ray11Uniform, ray11.x(), ray11.y(), ray11.z());
 
         /*
          * Bind level 0 of framebuffer texture as writable image in the shader. This

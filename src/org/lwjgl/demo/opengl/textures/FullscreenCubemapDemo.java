@@ -12,9 +12,9 @@ import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -50,10 +50,10 @@ public class FullscreenCubemapDemo {
     int invViewProjUniform;
     int cameraPositionUniform;
 
-    Vector3f tmp = new Vector3f();
-    Matrix4f projMatrix = new Matrix4f();
-    Matrix4x3f viewMatrix = new Matrix4x3f();
-    Matrix4f invViewProjMatrix = new Matrix4f();
+    Float3 tmp = new Float3();
+    Float4x4 projMatrix = new Float4x4();
+    Float3x4 viewMatrix = new Float3x4();
+    Float4x4 invViewProjMatrix = new Float4x4();
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLCapabilities caps;
@@ -255,15 +255,16 @@ public class FullscreenCubemapDemo {
     float rot = 0.0f;
     long lastTime = System.nanoTime();
     void update() {
-        projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
-        viewMatrix.setLookAt(0.0f, 5.0f, 10.0f,
-                             0.0f, 0.0f, 0.0f,
-                             0.0f, 1.0f, 0.0f)
-                  .rotateY(rot).rotateX(rot*0.23f).rotateZ(rot*-0.562f)
-                  .origin(tmp);
-        projMatrix.invertPerspectiveView(viewMatrix, invViewProjMatrix).get(matrixBuffer);
+        projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
+        viewMatrix = Float3x4.makeLookAt(0.0f, 5.0f, 10.0f,
+                                         0.0f, 0.0f, 0.0f,
+                                         0.0f, 1.0f, 0.0f)
+                             .rotateY(rot).rotateX(rot*0.23f).rotateZ(rot*-0.562f);
+        tmp = viewMatrix.origin();
+        invViewProjMatrix = projMatrix.invertPerspectiveView(viewMatrix);
+        invViewProjMatrix.storeCM(matrixBuffer);
         glUniformMatrix4fvARB(invViewProjUniform, false, matrixBuffer);
-        glUniform3fARB(cameraPositionUniform, tmp.x, tmp.y, tmp.z);
+        glUniform3fARB(cameraPositionUniform, tmp.x(), tmp.y(), tmp.z());
         long thisTime = System.nanoTime();
         float diff = (thisTime - lastTime) / 1E9f;
         lastTime = thisTime;

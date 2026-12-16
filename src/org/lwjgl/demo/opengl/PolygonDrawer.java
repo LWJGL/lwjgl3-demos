@@ -8,7 +8,7 @@ import static org.lwjgl.system.MemoryUtil.memAddress;
 import java.nio.IntBuffer;
 import java.util.BitSet;
 
-import org.joml.PolygonsIntersection;
+import org.lwjgl.demo.util.PolygonsIntersection;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWCursorPosCallback;

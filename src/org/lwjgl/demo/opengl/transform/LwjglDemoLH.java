@@ -4,8 +4,8 @@
  */
 package org.lwjgl.demo.opengl.transform;
 
-import org.joml.*;
-import org.joml.Math;
+import org.joml2.*;
+import org.joml2.Math;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
@@ -29,8 +29,8 @@ public class LwjglDemoLH {
     int height = 300;
 
     // JOML matrices
-    Matrix4f projMatrix = new Matrix4f();
-    Matrix4x3f viewMatrix = new Matrix4x3f();
+    Float4x4 projMatrix = new Float4x4();
+    Float3x4 viewMatrix = new Float3x4();
 
     // FloatBuffer for transferring matrices to OpenGL
     FloatBuffer fb = BufferUtils.createFloatBuffer(16);
@@ -146,18 +146,18 @@ public class LwjglDemoLH {
 
             // Build the projection matrix. Watch out here for integer division
             // when computing the aspect ratio!
-            projMatrix.setPerspectiveLH((float) Math.toRadians(40), (float) width / height, 0.01f, 100.0f);
+            projMatrix = Float4x4.makePerspective((float) Math.toRadians(40), (float) width / height, 0.01f, 100.0f, Handedness.LEFT_HANDED);
             glMatrixMode(GL_PROJECTION);
-            glLoadMatrixf(projMatrix.get(fb));
+            glLoadMatrixf(projMatrix.storeCM(fb));
 
             // Build a model-view matrix which first rotates the cube
             // about the Y-axis and then lets a "camera" look at that
             // cube from a certain distance.
-            viewMatrix.setLookAtLH(0.0f, 2.0f, -5.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f)
+            viewMatrix = Float3x4.makeLookAt(0.0f, 2.0f, -5.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, Handedness.LEFT_HANDED)
                     // rotate 90 degrees per second
                     .rotateY(angle * (float) Math.toRadians(90));
             glMatrixMode(GL_MODELVIEW);
-            glLoadMatrixf(viewMatrix.get4x4(fb));
+            glLoadMatrixf(viewMatrix.storeCM4x4(fb));
 
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 

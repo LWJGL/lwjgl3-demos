@@ -4,15 +4,17 @@
  */
 package org.lwjgl.demo.opengl.shader;
 
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float2;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4;
+import org.joml2.Float4x4;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.IntBuffer;
 
-import static org.joml.Intersectionf.intersectRayPlane;
+import static org.joml2.Intersectionf.intersectRayPlane;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.ARBFragmentShader.*;
 import static org.lwjgl.opengl.ARBShaderObjects.*;
@@ -33,22 +35,22 @@ public class InfiniteDraggablePlaneDemo {
     private int width = 1200;
     private int height = 800;
     private double mouseX, mouseY;
-    private Vector3f dragStartWorldPos = new Vector3f();
-    private Vector3f dragCamNormal = new Vector3f();
-    private Vector3f dragRayOrigin = new Vector3f();
-    private Vector3f dragRayDir = new Vector3f();
-    private Vector3f dragTranslation = new Vector3f();
+    private Float3 dragStartWorldPos = new Float3();
+    private Float3 dragCamNormal = new Float3();
+    private Float3 dragRayOrigin = new Float3();
+    private Float3 dragRayDir = new Float3();
+    private Float3 dragTranslation = new Float3();
     private boolean dragging, viewing;
     private final boolean[] keydown = new boolean[GLFW_KEY_LAST + 1];
     private int matLocation;
     private int grid;
     private int program;
 
-    private final Matrix4f pMat = new Matrix4f();
-    private final Matrix4x3f vMat = new Matrix4x3f().lookAt(0, 5, 10, 0, 0, 0, 0, 1, 0);
-    private final Matrix4x3f vWithTranslationMat = new Matrix4x3f();
-    private final Matrix4f vpMat = new Matrix4f();
-    private final Matrix4f vpMatDrag = new Matrix4f();
+    private Float4x4 pMat = new Float4x4();
+    private Float3x4 vMat = Float3x4.makeLookAt(0, 5, 10, 0, 0, 0, 0, 1, 0);
+    private Float3x4 vWithTranslationMat = new Float3x4();
+    private Float4x4 vpMat = new Float4x4();
+    private Float4x4 vpMatDrag = new Float4x4();
 
     private void run() {
         initGlfw();
@@ -81,16 +83,18 @@ public class InfiniteDraggablePlaneDemo {
             glViewport(0, 0, width, height);
             glClear(GL_COLOR_BUFFER_BIT);
             try (MemoryStack stack = stackPush()) {
-                glUniformMatrix4fvARB(matLocation, false, updateMatrices().get(stack.mallocFloat(16)));
+                glUniformMatrix4fvARB(matLocation, false, updateMatrices().storeCM(stack.mallocFloat(16)));
             }
             glCallList(grid);
             glfwSwapBuffers(window);
         }
     }
 
-    private Matrix4f updateMatrices() {
-        pMat.setPerspective((float) Math.toRadians(60), (float) width / height, 0.1f, 1000.0f);
-        return pMat.mul(vMat.translate(dragTranslation, vWithTranslationMat), vpMat);
+    private Float4x4 updateMatrices() {
+        pMat = Float4x4.makePerspective((float) Math.toRadians(60), (float) width / height, 0.1f, 1000.0f);
+        vWithTranslationMat = vMat.translate(dragTranslation);
+        vpMat = pMat.mul(vWithTranslationMat);
+        return vpMat;
     }
 
     private int createShaderProgram() {
@@ -196,15 +200,17 @@ public class InfiniteDraggablePlaneDemo {
     private void rotate(double xpos, double ypos) {
         float deltaX = (float) (xpos - mouseX);
         float deltaY = (float) (ypos - mouseY);
-        vMat.rotateLocalY(deltaX * 0.005f);
-        vMat.rotateLocalX(deltaY * 0.005f);
+        vMat = vMat.preRotateY(deltaX * 0.005f);
+        vMat = vMat.preRotateX(deltaY * 0.005f);
     }
 
     private void drag(double xpos, double ypos) {
-        vpMatDrag.unprojectRay((float) xpos, height - (float) ypos, new int[] {0, 0, width, height}, dragRayOrigin, dragRayDir);
+        Float4x4.UnprojectRayResult ray = vpMatDrag.unprojectRay(new Float2((float) xpos, height - (float) ypos), new Float4(0, 0, width, height));
+        dragRayOrigin = ray.rayOrigin();
+        dragRayDir = ray.rayDir();
         float t = intersectRayPlane(dragRayOrigin, dragRayDir, dragStartWorldPos, dragCamNormal, 1E-5f);
-        Vector3f dragWorldPosition = new Vector3f(dragRayDir).mul(t).add(dragRayOrigin);
-        dragWorldPosition.sub(dragStartWorldPos, dragTranslation);
+        Float3 dragWorldPosition = dragRayDir.mul(t).add(dragRayOrigin);
+        dragTranslation = dragWorldPosition.sub(dragStartWorldPos);
     }
 
     private void handleMouseButton(long window, int button, int action, int mods) {
@@ -228,17 +234,19 @@ public class InfiniteDraggablePlaneDemo {
 
     private void dragEnd() {
         dragging = false;
-        vMat.translate(dragTranslation);
-        dragTranslation.zero();
+        vMat = vMat.translate(dragTranslation);
+        dragTranslation = Float3.ZERO;
     }
 
     private void dragBegin() {
         dragging = true;
-        vpMatDrag.set(vpMat);
-        vpMatDrag.unprojectRay((float) mouseX, (float) (height - mouseY), new int[] {0, 0, width, height}, dragRayOrigin, dragRayDir);
-        float t = intersectRayPlane(dragRayOrigin, dragRayDir, new Vector3f(), new Vector3f(0, dragRayOrigin.y > 0 ? 1 : -1, 0), 1E-5f);
-        dragStartWorldPos.set(dragRayDir).mul(t).add(dragRayOrigin);
-        vMat.positiveZ(dragCamNormal);
+        vpMatDrag = vpMat;
+        Float4x4.UnprojectRayResult ray = vpMatDrag.unprojectRay(new Float2((float) mouseX, (float) (height - mouseY)), new Float4(0, 0, width, height));
+        dragRayOrigin = ray.rayOrigin();
+        dragRayDir = ray.rayDir();
+        float t = intersectRayPlane(dragRayOrigin, dragRayDir, new Float3(), new Float3(0, dragRayOrigin.y() > 0 ? 1 : -1, 0), 1E-5f);
+        dragStartWorldPos = dragRayDir.mul(t).add(dragRayOrigin);
+        dragCamNormal = vMat.invPositiveZ();
     }
 
     private void registerWindowEventHandler() {
@@ -268,21 +276,21 @@ public class InfiniteDraggablePlaneDemo {
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor = 30.0f;
         if (keydown[GLFW_KEY_W])
-            vMat.translateLocal(0, 0, factor * dt);
+            vMat = vMat.preTranslate(0, 0, factor * dt);
         if (keydown[GLFW_KEY_S])
-            vMat.translateLocal(0, 0, -factor * dt);
+            vMat = vMat.preTranslate(0, 0, -factor * dt);
         if (keydown[GLFW_KEY_A])
-            vMat.translateLocal(factor * dt, 0, 0);
+            vMat = vMat.preTranslate(factor * dt, 0, 0);
         if (keydown[GLFW_KEY_D])
-            vMat.translateLocal(-factor * dt, 0, 0);
+            vMat = vMat.preTranslate(-factor * dt, 0, 0);
         if (keydown[GLFW_KEY_Q])
-            vMat.rotateLocalZ(-factor * dt * 0.2f);
+            vMat = vMat.preRotateZ(-factor * dt * 0.2f);
         if (keydown[GLFW_KEY_E])
-            vMat.rotateLocalZ(factor * dt * 0.2f);
+            vMat = vMat.preRotateZ(factor * dt * 0.2f);
         if (keydown[GLFW_KEY_LEFT_CONTROL])
-            vMat.translateLocal(0, factor * dt, 0);
+            vMat = vMat.preTranslate(0, factor * dt, 0);
         if (keydown[GLFW_KEY_SPACE])
-            vMat.translateLocal(0, -factor * dt, 0);
+            vMat = vMat.preTranslate(0, -factor * dt, 0);
     }
 
     public static void main(String[] args) {

@@ -4,7 +4,7 @@
  */
 package org.lwjgl.demo.bgfx;
 
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.bgfx.*;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
@@ -28,18 +28,14 @@ public class Raymarch extends Demo {
     private short uniformMtx;
     private short uniformLightDirTime;
 
-    private Matrix4x3f view = new Matrix4x3f();
+    private Float3x4 view;
     private FloatBuffer viewBuf;
-    private Matrix4f proj = new Matrix4f();
+    private Float4x4 proj;
     private FloatBuffer projBuf;
 
-    private Matrix4x3f ortho = new Matrix4x3f();
+    private Float4x4 ortho;
     private FloatBuffer orthoBuf;
-    private Matrix4f vp = new Matrix4f();
-    private Matrix4x3f mtx = new Matrix4x3f();
-    private Matrix4f mtxInv = new Matrix4f();
-    private Matrix4f mvp = new Matrix4f();
-    private Matrix4f invMvp = new Matrix4f();
+    private Float3x4 mtx;
 
     private ByteBuffer mtxBuf;
     private ByteBuffer lightDirTimeBuf;
@@ -151,37 +147,34 @@ public class Raymarch extends Demo {
         bgfx_dbg_text_printf(0, 2, 0x6f, "Description: Updating shader uniforms.");
         bgfx_dbg_text_printf(0, 3, 0x0f, String.format("Frame: % 7.3f[ms]", frameTime));
 
-        BGFXDemoUtil.lookAt(new Vector3f(0.0f, 0.0f, 0.0f), new Vector3f(0.0f, 0.0f, -15.0f), view);
-        BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f, proj);
+        view = BGFXDemoUtil.lookAt(new Float3(0.0f, 0.0f, 0.0f), new Float3(0.0f, 0.0f, -15.0f));
+        proj = BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f);
 
-        bgfx_set_view_transform(0, view.get4x4(viewBuf), proj.get(projBuf));
+        bgfx_set_view_transform(0, view.storeCM4x4(viewBuf), proj.storeCM(projBuf));
 
-        BGFXDemoUtil.ortho(0.0f, 1280.0f, 720.0f, 0.0f, 0.0f, 100.0f, ortho);
-        bgfx_set_view_transform(1, null, ortho.get4x4(orthoBuf));
+        ortho = BGFXDemoUtil.ortho(0.0f, 1280.0f, 720.0f, 0.0f, 0.0f, 100.0f);
+        bgfx_set_view_transform(1, null, ortho.storeCM(orthoBuf));
 
-        mtx.setRotationXYZ(time, time * 0.37f, 0.0f)
-           .invert(mtxInv);
+        mtx = Float3x4.makeRotationXYZ(time, time * 0.37f, 0.0f);
+        Float4x4 mtxInv = mtx.invert().to4x4();
 
-        Vector4f lightDirModel = new Vector4f(-0.4f, -0.5f, -1.0f, 0.0f);
-        Vector4f lightDirModelN = new Vector4f();
-        lightDirModel.normalize(lightDirModelN);
+        Float4 lightDirModel = new Float4(-0.4f, -0.5f, -1.0f, 0.0f);
+        Float4 lightDirModelN = lightDirModel.normalize();
 
-        Vector4f lightDirTime = new Vector4f();
-        mtxInv.transform(lightDirModelN, lightDirTime);
-        lightDirTime.w = time;
+        Float4 lightDirTime = lightDirModelN.preMul(mtxInv).withW(time);
 
         long encoder = bgfx_encoder_begin(false);
 
         bgfx_encoder_touch(encoder, 0);
 
-        lightDirTime.get(lightDirTimeBuf);
+        lightDirTime.store(lightDirTimeBuf);
         bgfx_encoder_set_uniform(encoder, uniformLightDirTime, lightDirTimeBuf, 1);
 
         bgfx_encoder_set_uniform(encoder, uniformMtx, 
-            proj.mul(view, vp)
-                .mul(mtx, mvp)
-                .invert(invMvp)
-                .get(mtxBuf), 1);
+            proj.mul(view)
+                .mul(mtx)
+                .invert()
+                .storeCM(mtxBuf), 1);
 
         renderScreenSpaceQuad(encoder, 1, program, 0.0f, 0.0f, 1280.0f, 720.0f);
 

@@ -11,9 +11,10 @@ import static org.lwjgl.opengl.GL20.*;
 import static org.lwjgl.system.MemoryUtil.*;
 import java.io.IOException;
 import java.nio.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector4f;
+import java.util.Optional;
+import org.joml2.Float3x4;
+import org.joml2.Float4;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.glfw.GLFWFramebufferSizeCallback;
@@ -53,9 +54,9 @@ public class NoVerticesProjectedGridDemo {
     Callback debugProc;
 
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
-    Matrix4x3f view = new Matrix4x3f();
-    Matrix4f proj = new Matrix4f();
-    Matrix4f viewproj = new Matrix4f();
+    Float3x4 view = new Float3x4();
+    Float4x4 proj = new Float4x4();
+    Float4x4 viewproj = new Float4x4();
     int sizeX = 128;
     int sizeY = 128;
 
@@ -170,12 +171,12 @@ public class NoVerticesProjectedGridDemo {
         glUseProgram(0);
     }
 
-    Matrix4f projector = new Matrix4f();
-    Matrix4f invViewProj = new Matrix4f();
-    Matrix4f range = new Matrix4f();
-    Vector4f p0 = new Vector4f();
-    Vector4f p1 = new Vector4f();
-    Vector4f isect = new Vector4f();
+    Float4x4 projector = new Float4x4();
+    Float4x4 invViewProj = new Float4x4();
+    Float4x4 range = new Float4x4();
+    Float4 p0 = new Float4();
+    Float4 p1 = new Float4();
+    Float4 isect = new Float4();
     float alpha = 0.0f;
     long lastTime = System.nanoTime();
     final float MAX_HEIGHT = 0.2f;
@@ -189,28 +190,29 @@ public class NoVerticesProjectedGridDemo {
         lastTime = thisTime;
 
         // Build camera view-projection matrix
-        Matrix4f r = viewproj
-                .setPerspective((float) Math.toRadians(45.0f), (float)width/height, 0.1f, 100.0f)
-                .lookAt(0, 4, 20, 0, 0, 0, 0, 1, 0)
-                .invert(invViewProj) // <- invert it
-                .projectedGridRange(viewproj, -MAX_HEIGHT, MAX_HEIGHT, range); // <- build range matrix
-        if (r == null) {
+        viewproj = Float4x4
+                .makePerspective((float) Math.toRadians(45.0f), (float)width/height, 0.1f, 100.0f)
+                .lookAt(0, 4, 20, 0, 0, 0, 0, 1, 0);
+        invViewProj = viewproj.invert(); // <- invert it
+        Optional<Float4x4> r = invViewProj.tryProjectedGridRange(viewproj, -MAX_HEIGHT, MAX_HEIGHT); // <- build range matrix
+        if (r.isEmpty()) {
             // grid not visible. We don't render anything!
             return;
         }
-        invViewProj.mul(range, projector); // <- build final projector matrix
+        range = r.get();
+        projector = invViewProj.mul(range); // <- build final projector matrix
         // compute the intersections with the y=0 plane at the grid corners in homogeneous space
         for (int i = 0; i < 4; i++) {
             float x = (i & 1);
             float y = (i >>> 1) & 1;
-            projector.transform(p0.set(x, y, -1, 1));
-            projector.transform(p1.set(x, y, +1, 1));
-            float t = -p0.y / (p1.y - p0.y);
-            isect.set(p1).sub(p0).mul(t).add(p0);
-            glUniform4f(intersectionsUniform+i, isect.x, isect.y, isect.z, isect.w);
+            p0 = projector.mul(new Float4(x, y, -1, 1));
+            p1 = projector.mul(new Float4(x, y, +1, 1));
+            float t = -p0.y() / (p1.y() - p0.y());
+            isect = p1.sub(p0).mul(t).add(p0);
+            glUniform4f(intersectionsUniform+i, isect.x(), isect.y(), isect.z(), isect.w());
         }
         // upload matrices to the shader
-        glUniformMatrix4fv(transformUniform, false, viewproj.get(matrixBuffer));
+        glUniformMatrix4fv(transformUniform, false, viewproj.storeCM(matrixBuffer));
         glUniform1f(timeUniform, alpha);
         glUniform2i(sizeUniform, sizeX, sizeY);
 

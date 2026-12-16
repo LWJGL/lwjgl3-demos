@@ -4,10 +4,10 @@
  */
 package org.lwjgl.demo.vulkan.raytracing;
 
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector2i;
-import org.joml.Vector3f;
+import org.joml2.DepthRange;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
+import org.joml2.Int2;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.demo.util.GreedyMeshingNoAo;
 import org.lwjgl.demo.util.GreedyMeshingNoAo.Face;
@@ -34,8 +34,9 @@ import static java.lang.Math.min;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
-import static org.joml.Math.toRadians;
-import static org.joml.SimplexNoise.noise;
+import static org.joml2.Math.atan2;
+import static org.joml2.Math.toRadians;
+import static org.lwjgl.demo.util.SimplexNoise.noise;
 import static org.lwjgl.demo.vulkan.VKUtil.*;
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
@@ -124,11 +125,10 @@ public class VoxelChunks {
     private static AllocationAndBuffer instancesDescsBuffer;
     private static AccelerationStructure tlas;
     private static DescriptorSets rayTracingDescriptorSets;
-    private static final Matrix4f projMatrix = new Matrix4f();
-    private static final Matrix4x3f viewMatrix = new Matrix4x3f().setLookAt(144, 50, 20, 16, 20, 16, 0, 1, 0);
-    private static final Matrix4f invProjMatrix = new Matrix4f();
-    private static final Matrix4x3f invViewMatrix = new Matrix4x3f();
-    private static final Vector3f tmpv3 = new Vector3f();
+    private static Float4x4 projMatrix;
+    private static Float3x4 viewMatrix = Float3x4.makeLookAt(144, 50, 20, 16, 20, 16, 0, 1, 0);
+    private static Float4x4 invProjMatrix;
+    private static Float3x4 invViewMatrix;
     private static final Material[] materials = new Material[256];
     private static final boolean[] keydown = new boolean[GLFW_KEY_LAST + 1];
     private static boolean mouseDown;
@@ -138,8 +138,8 @@ public class VoxelChunks {
         if (mouseDown) {
             float deltaX = (float) (x - mouseX);
             float deltaY = (float) (y - mouseY);
-            viewMatrix.rotateLocalY(deltaX * 0.004f);
-            viewMatrix.rotateLocalX(deltaY * 0.004f);
+            viewMatrix = viewMatrix.preRotateY(deltaX * 0.004f);
+            viewMatrix = viewMatrix.preRotateX(deltaY * 0.004f);
         }
         mouseX = x;
         mouseY = y;
@@ -650,11 +650,11 @@ public class VoxelChunks {
         }
     }
 
-    private static Vector2i determineSwapchainExtents(VkSurfaceCapabilitiesKHR surfCaps) {
+    private static Int2 determineSwapchainExtents(VkSurfaceCapabilitiesKHR surfCaps) {
         VkExtent2D extent = surfCaps.currentExtent();
-        Vector2i ret = new Vector2i(extent.width(), extent.height());
+        Int2 ret = new Int2(extent.width(), extent.height());
         if (extent.width() == -1) {
-            ret.set(max(min(1280, surfCaps.maxImageExtent().width()), surfCaps.minImageExtent().width()),
+            ret = new Int2(max(min(1280, surfCaps.maxImageExtent().width()), surfCaps.minImageExtent().width()),
                     max(min(720, surfCaps.maxImageExtent().height()), surfCaps.minImageExtent().height()));
         }
         return ret;
@@ -677,7 +677,7 @@ public class VoxelChunks {
             if (pSurfaceCapabilities.maxImageCount() > 0)
                 imageCount = min(imageCount, pSurfaceCapabilities.maxImageCount());
             ColorFormatAndSpace surfaceFormat = determineSurfaceFormat(deviceAndQueueFamilies.physicalDevice, surface);
-            Vector2i swapchainExtents = determineSwapchainExtents(pSurfaceCapabilities);
+            Int2 swapchainExtents = determineSwapchainExtents(pSurfaceCapabilities);
             LongBuffer pSwapchain = stack.mallocLong(1);
             _CHECK_(vkCreateSwapchainKHR(device, VkSwapchainCreateInfoKHR
                 .calloc(stack)
@@ -686,7 +686,7 @@ public class VoxelChunks {
                 .minImageCount(imageCount)
                 .imageFormat(surfaceFormat.colorFormat)
                 .imageColorSpace(surfaceFormat.colorSpace)
-                .imageExtent(e -> e.width(swapchainExtents.x).height(swapchainExtents.y))
+                .imageExtent(e -> e.width(swapchainExtents.x()).height(swapchainExtents.y()))
                 .imageArrayLayers(1)
                 .imageUsage(VK_IMAGE_USAGE_STORAGE_BIT) // <- for writing to in the raygen shader
                 .imageSharingMode(VK_SHARING_MODE_EXCLUSIVE)
@@ -727,7 +727,7 @@ public class VoxelChunks {
                         "Failed to create image view");
                 imageViews[i] = pImageView.get(0);
             }
-            return new Swapchain(swapchain, images, imageViews, swapchainExtents.x, swapchainExtents.y);
+            return new Swapchain(swapchain, images, imageViews, swapchainExtents.x(), swapchainExtents.y());
         }
     }
 
@@ -1433,10 +1433,9 @@ public class VoxelChunks {
                         .instanceCustomIndex(i)
                         .transform(VkTransformMatrixKHR
                                 .calloc(stack)
-                                .matrix(new Matrix4x3f()
-                                        .translate(chunk.cx*CHUNK_SIZE, 0, chunk.cz*CHUNK_SIZE)
+                                .matrix(Float3x4.makeTranslation(chunk.cx*CHUNK_SIZE, 0, chunk.cz*CHUNK_SIZE)
                                         .scale(256) // <- because we use R8G8B8_UNORM which normalizes uint8_t to [0..1]
-                                        .getTransposed(stack.mallocFloat(12))));
+                                        .storeRM(stack.mallocFloat(12))));
             }
             instances.rewind();
 
@@ -1912,37 +1911,37 @@ public class VoxelChunks {
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor = 40.0f;
         if (keydown[GLFW_KEY_W])
-            viewMatrix.translateLocal(0, 0, factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, factor * dt);
         if (keydown[GLFW_KEY_S])
-            viewMatrix.translateLocal(0, 0, -factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, -factor * dt);
         if (keydown[GLFW_KEY_A])
-            viewMatrix.translateLocal(factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(factor * dt, 0, 0);
         if (keydown[GLFW_KEY_D])
-            viewMatrix.translateLocal(-factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(-factor * dt, 0, 0);
         if (keydown[GLFW_KEY_Q])
-            viewMatrix.rotateLocalZ(-factor * dt);
+            viewMatrix = viewMatrix.preRotateZ(-factor * dt);
         if (keydown[GLFW_KEY_E])
-            viewMatrix.rotateLocalZ(factor * dt);
+            viewMatrix = viewMatrix.preRotateZ(factor * dt);
         if (keydown[GLFW_KEY_LEFT_CONTROL])
-            viewMatrix.translateLocal(0, factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, factor * dt, 0);
         if (keydown[GLFW_KEY_SPACE])
-            viewMatrix.translateLocal(0, -factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, -factor * dt, 0);
     }
 
     private static void update(float dt) {
         handleKeyboardInput(dt);
-        viewMatrix.withLookAtUp(0, 1, 0);
-        viewMatrix.invert(invViewMatrix);
-        projMatrix.scaling(1, -1, 1).perspective((float) toRadians(45.0f), (float) windowAndCallbacks.width / windowAndCallbacks.height, 0.1f, 1000.0f, true);
-        projMatrix.invert(invProjMatrix);
+        viewMatrix = viewMatrix.preRotateZ(atan2(viewMatrix.m01(), viewMatrix.m11()));
+        invViewMatrix = viewMatrix.invert();
+        projMatrix = Float4x4.makeScaling(1, -1, 1).perspective((float) toRadians(45.0f), (float) windowAndCallbacks.width / windowAndCallbacks.height, 0.1f, 1000.0f, DepthRange.ZERO_TO_ONE);
+        invProjMatrix = projMatrix.invert();
     }
 
     private static void updateRayTracingUniformBufferObject(int idx) {
-        invProjMatrix.transformProject(-1, -1, 0, 1, tmpv3).get(rayTracingUbos[idx].mapped);
-        invProjMatrix.transformProject(+1, -1, 0, 1, tmpv3).get(4*Float.BYTES, rayTracingUbos[idx].mapped);
-        invProjMatrix.transformProject(-1, +1, 0, 1, tmpv3).get(8*Float.BYTES, rayTracingUbos[idx].mapped);
-        invProjMatrix.transformProject(+1, +1, 0, 1, tmpv3).get(12*Float.BYTES, rayTracingUbos[idx].mapped);
-        invViewMatrix.get4x4(Float.BYTES * 16, rayTracingUbos[idx].mapped);
+        invProjMatrix.transformProject(-1, -1, 0).store(rayTracingUbos[idx].mapped);
+        invProjMatrix.transformProject(+1, -1, 0).storeAbsolute(4*Float.BYTES, rayTracingUbos[idx].mapped);
+        invProjMatrix.transformProject(-1, +1, 0).storeAbsolute(8*Float.BYTES, rayTracingUbos[idx].mapped);
+        invProjMatrix.transformProject(+1, +1, 0).storeAbsolute(12*Float.BYTES, rayTracingUbos[idx].mapped);
+        invViewMatrix.storeCM4x4Absolute(Float.BYTES * 16, rayTracingUbos[idx].mapped);
         rayTracingUbos[idx].flushMapped(0, Float.BYTES * 16 * 2);
     }
 

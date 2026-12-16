@@ -6,7 +6,7 @@ package org.lwjgl.demo.util;
 
 import java.util.*;
 
-import org.joml.Random;
+import java.util.Random;
 
 /**
  * Alias table for efficiently sampling from discrete distributions.

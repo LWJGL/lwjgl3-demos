@@ -4,8 +4,8 @@
  */
 package org.lwjgl.demo.opengl.transform;
 
-import org.joml.*;
-import org.joml.Math;
+import org.joml2.*;
+import org.joml2.Math;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
@@ -28,8 +28,8 @@ public class ObliqueProjectDemo {
     private int width = 200;
     private int height = 200;
 
-    private Matrix4f projMatrix = new Matrix4f();
-    private Matrix4x3f modelMatrix = new Matrix4x3f();
+    private Float4x4 projMatrix = new Float4x4();
+    private Float3x4 modelMatrix = new Float3x4();
 
     private FloatBuffer fb = BufferUtils.createFloatBuffer(16);
 
@@ -125,27 +125,28 @@ public class ObliqueProjectDemo {
         // x' = x + a*z
         // y' = y + b*z
         // z' = z
-        Matrix4f oblique = new Matrix4f(
+        Float4x4 oblique = new Float4x4(
                 1, 0, a, 0,
                 0, 1, b, 0,
                 0, 0, 1, 0,
-                0, 0, 0, 1).transpose();
+                0, 0, 0, 1);
 
         while (!glfwWindowShouldClose(window)) {
             glViewport(0, 0, width, height);
 
             float ar = (float) width / height;
             float ex = 6.0f; // <- view extents
-            projMatrix.setOrtho2D(-ex * ar, +ex * ar, -ex, +ex)
-                      .mul(oblique); // <- multiply oblique projection
+            projMatrix = Float4x4.makeOrtho2D(-ex * ar, +ex * ar, -ex, +ex)
+                                 .mul(oblique); // <- multiply oblique projection
             glMatrixMode(GL_PROJECTION);
-            glLoadMatrixf(projMatrix.get(fb));
+            glLoadMatrixf(projMatrix.storeCM(fb));
 
             glMatrixMode(GL_MODELVIEW);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             for (int x = -2; x <= 2; x++) {
                 for (int y = -2; y <= 2; y++) {
-                    glLoadMatrixf(modelMatrix.translation(x * 2.0f, y * 2.0f, 0).get4x4(fb));
+                    modelMatrix = Float3x4.makeTranslation(x * 2.0f, y * 2.0f, 0);
+                    glLoadMatrixf(modelMatrix.storeCM4x4(fb));
                     renderCube();
                 }
             }

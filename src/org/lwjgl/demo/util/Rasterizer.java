@@ -11,7 +11,7 @@ import static java.util.Arrays.*;
 import java.nio.ByteBuffer;
 import java.nio.ShortBuffer;
 
-import org.joml.Matrix4f;
+import org.joml2.Float4x4;
 
 /**
  * Depth-only software rasterizer.
@@ -33,7 +33,7 @@ public class Rasterizer {
         fill(depthbuffer, 1.0f);
     }
 
-    public int rasterize_Vu8_Iu16(Matrix4f m, ByteBuffer vb, ShortBuffer ib, boolean depthTest, boolean depthWrite, int minSamples) {
+    public int rasterize_Vu8_Iu16(Float4x4 m, ByteBuffer vb, ShortBuffer ib, boolean depthTest, boolean depthWrite, int minSamples) {
         int samplesPassed = 0;
         int irem = ib.remaining();
         for (int i = 0; i < irem; i += 3) {
@@ -140,19 +140,19 @@ public class Rasterizer {
         return vb.get(3 * i) & 0xFF;
     }
 
-    private static float dz(Matrix4f m, int vx, int vy, int vz) {
-        return m.m02() * vx + m.m12() * vy + m.m22() * vz + m.m32();
+    private static float dz(Float4x4 m, int vx, int vy, int vz) {
+        return m.m20() * vx + m.m21() * vy + m.m22() * vz + m.m23();
     }
 
-    private static float dy(Matrix4f m, int vx, int vy, int vz) {
-        return m.m01() * vx + m.m11() * vy + m.m21() * vz + m.m31();
+    private static float dy(Float4x4 m, int vx, int vy, int vz) {
+        return m.m10() * vx + m.m11() * vy + m.m12() * vz + m.m13();
     }
 
-    private static float dx(Matrix4f m, int vx, int vy, int vz) {
-        return m.m00() * vx + m.m10() * vy + m.m20() * vz + m.m30();
+    private static float dx(Float4x4 m, int vx, int vy, int vz) {
+        return m.m00() * vx + m.m01() * vy + m.m02() * vz + m.m03();
     }
 
-    private static float invw(Matrix4f m, int vx, int vy, int vz) {
-        return 1.0f / (m.m03() * vx + m.m13() * vy + m.m23() * vz + m.m33());
+    private static float invw(Float4x4 m, int vx, int vy, int vz) {
+        return 1.0f / (m.m30() * vx + m.m31() * vy + m.m32() * vz + m.m33());
     }
 }

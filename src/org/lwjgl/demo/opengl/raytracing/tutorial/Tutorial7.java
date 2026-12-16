@@ -16,9 +16,9 @@ import org.lwjgl.demo.util.DynamicByteBuffer;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float4x4;
+import org.joml2.Float3x4;
+import org.joml2.Float3;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -67,16 +67,16 @@ public class Tutorial7 {
      * A triangle described by three vertices with its positions and normals.
      */
     private static class Triangle implements KDTreeForTutorial7.Boundable {
-        public Vector3f v0, v1, v2;
-        public Vector3f n0, n1, n2;
+        public Float3 v0, v1, v2;
+        public Float3 n0, n1, n2;
         public KDTreeForTutorial7.Box bounds;
 
         public KDTreeForTutorial7.Box getBounds() {
             if (bounds != null)
                 return bounds;
             bounds = new KDTreeForTutorial7.Box();
-            bounds.min = new Vector3f(v0).min(v1).min(v2);
-            bounds.max = new Vector3f(v0).max(v1).max(v2);
+            bounds.min = v0.min(v1).min(v2);
+            bounds.max = v0.max(v1).max(v2);
             return bounds;
         }
     }
@@ -89,7 +89,7 @@ public class Tutorial7 {
      * expects it.
      */
     public static class GPUNode {
-        public Vector3f min, max;
+        public Float3 min, max;
         public int dim;
         public float plane;
         public @Member(length = 6) int[] ropes;
@@ -255,15 +255,14 @@ public class Tutorial7 {
 
     private Model model;
     private boolean[] keydown = new boolean[GLFW.GLFW_KEY_LAST + 1];
-    private Matrix4f projMatrix = new Matrix4f();
-    private Matrix4x3f viewMatrix = new Matrix4x3f();
-    private Matrix4f invViewProjMatrix = new Matrix4f();
-    private Vector3f tmpVector = new Vector3f();
+    private Float4x4 projMatrix = new Float4x4();
+    private Float3x4 viewMatrix = new Float3x4();
+    private Float4x4 invViewProjMatrix = new Float4x4();
     private FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
-    private Vector3f cameraPosition = new Vector3f(1.587E+1f, 9.643E-1f, -2.432E-1f);
-    private Vector3f cameraLookAt = new Vector3f(0, 3, 0);
-    private Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    private Float3 cameraPosition = new Float3(1.587E+1f, 9.643E-1f, -2.432E-1f);
+    private Float3 cameraLookAt = new Float3(0, 3, 0);
+    private Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
 
     /*
      * All the GLFW callbacks we use to detect certain events, such as keyboard and
@@ -352,8 +351,8 @@ public class Tutorial7 {
                 if (mouseDown) {
                     float deltaX = (float) x - Tutorial7.this.mouseX;
                     float deltaY = (float) y - Tutorial7.this.mouseY;
-                    Tutorial7.this.viewMatrix.rotateLocalY(deltaX * 0.01f);
-                    Tutorial7.this.viewMatrix.rotateLocalX(deltaY * 0.01f);
+                    Tutorial7.this.viewMatrix = Tutorial7.this.viewMatrix.preRotateY(deltaX * 0.01f);
+                    Tutorial7.this.viewMatrix = Tutorial7.this.viewMatrix.preRotateX(deltaY * 0.01f);
                     frameNumber = 0;
                 }
                 Tutorial7.this.mouseX = (float) x;
@@ -392,7 +391,7 @@ public class Tutorial7 {
         GL.createCapabilities();
         debugProc = GLUtil.setupDebugMessageCallback();
 
-        viewMatrix.setLookAt(cameraPosition, cameraLookAt, cameraUp);
+        viewMatrix = Float3x4.makeLookAt(cameraPosition, cameraLookAt, cameraUp);
 
         /* Load OBJ model */
         byte[] bytes = readSingleFileZip("org/lwjgl/demo/opengl/raytracing/tutorial7/sponza.obj.zip");
@@ -453,8 +452,8 @@ public class Tutorial7 {
     private void createSceneSSBOs() {
         KDTreeForTutorial7 kdtree = new KDTreeForTutorial7();
         List<KDTreeForTutorial7.Boundable> triangles = new ArrayList<KDTreeForTutorial7.Boundable>();
-        Vector3f min = new Vector3f(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE);
-        Vector3f max = new Vector3f(-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE);
+        Float3 min = new Float3(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE);
+        Float3 max = new Float3(-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE);
         for (Model.Mesh mesh : model.meshes) {
             int trianglesCount = mesh.elementCount / 3;
             for (int i = 0; i < trianglesCount; i++) {
@@ -480,15 +479,15 @@ public class Tutorial7 {
                 float n2x = mesh.normalsFB.get(i2 * 3 + 0);
                 float n2y = mesh.normalsFB.get(i2 * 3 + 1);
                 float n2z = mesh.normalsFB.get(i2 * 3 + 2);
-                t.v0 = new Vector3f(v0x, v0y, v0z);
-                t.v1 = new Vector3f(v1x, v1y, v1z);
-                t.v2 = new Vector3f(v2x, v2y, v2z);
-                t.n0 = new Vector3f(n0x, n0y, n0z);
-                t.n1 = new Vector3f(n1x, n1y, n1z);
-                t.n2 = new Vector3f(n2x, n2y, n2z);
+                t.v0 = new Float3(v0x, v0y, v0z);
+                t.v1 = new Float3(v1x, v1y, v1z);
+                t.v2 = new Float3(v2x, v2y, v2z);
+                t.n0 = new Float3(n0x, n0y, n0z);
+                t.n1 = new Float3(n1x, n1y, n1z);
+                t.n2 = new Float3(n2x, n2y, n2z);
                 triangles.add(t);
-                min.min(t.v0).min(t.v1).min(t.v2);
-                max.max(t.v0).max(t.v1).max(t.v2);
+                min = min.min(t.v0).min(t.v1).min(t.v2);
+                max = max.max(t.v0).max(t.v1).max(t.v2);
             }
         }
         kdtree.buildTree(triangles, new KDTreeForTutorial7.Box(min, max));
@@ -554,12 +553,12 @@ public class Tutorial7 {
                 /* Write triangles to buffer */
                 for (int i = 0; i < n.triangles.size(); i++) {
                     Triangle t = (Triangle) n.triangles.get(i);
-                    trianglesBuffer.putFloat(t.v0.x).putFloat(t.v0.y).putFloat(t.v0.z).putFloat(1.0f);
-                    trianglesBuffer.putFloat(t.v1.x).putFloat(t.v1.y).putFloat(t.v1.z).putFloat(1.0f);
-                    trianglesBuffer.putFloat(t.v2.x).putFloat(t.v2.y).putFloat(t.v2.z).putFloat(1.0f);
-                    trianglesBuffer.putFloat(t.n0.x).putFloat(t.n0.y).putFloat(t.n0.z).putFloat(0.0f);
-                    trianglesBuffer.putFloat(t.n1.x).putFloat(t.n1.y).putFloat(t.n1.z).putFloat(0.0f);
-                    trianglesBuffer.putFloat(t.n2.x).putFloat(t.n2.y).putFloat(t.n2.z).putFloat(0.0f);
+                    trianglesBuffer.putFloat(t.v0.x()).putFloat(t.v0.y()).putFloat(t.v0.z()).putFloat(1.0f);
+                    trianglesBuffer.putFloat(t.v1.x()).putFloat(t.v1.y()).putFloat(t.v1.z()).putFloat(1.0f);
+                    trianglesBuffer.putFloat(t.v2.x()).putFloat(t.v2.y()).putFloat(t.v2.z()).putFloat(1.0f);
+                    trianglesBuffer.putFloat(t.n0.x()).putFloat(t.n0.y()).putFloat(t.n0.z()).putFloat(0.0f);
+                    trianglesBuffer.putFloat(t.n1.x()).putFloat(t.n1.y()).putFloat(t.n1.z()).putFloat(0.0f);
+                    trianglesBuffer.putFloat(t.n2.x()).putFloat(t.n2.y()).putFloat(t.n2.z()).putFloat(0.0f);
                 }
             } else {
                 gn.left = indexes.get(n.left).intValue();
@@ -778,40 +777,40 @@ public class Tutorial7 {
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor = 3.0f;
         if (keydown[GLFW_KEY_W]) {
-            viewMatrix.translateLocal(0, 0, factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, factor * dt);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_S]) {
-            viewMatrix.translateLocal(0, 0, -factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, -factor * dt);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_A]) {
-            viewMatrix.translateLocal(factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(factor * dt, 0, 0);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_D]) {
-            viewMatrix.translateLocal(-factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(-factor * dt, 0, 0);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_Q]) {
-            viewMatrix.rotateLocalZ(-factor * dt);
+            viewMatrix = viewMatrix.preRotateZ(-factor * dt);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_E]) {
-            viewMatrix.rotateLocalZ(factor * dt);
+            viewMatrix = viewMatrix.preRotateZ(factor * dt);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_LEFT_CONTROL]) {
-            viewMatrix.translateLocal(0, factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, factor * dt, 0);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_SPACE]) {
-            viewMatrix.translateLocal(0, -factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, -factor * dt, 0);
             frameNumber = 0;
         }
 
         /* Update matrices */
-        projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
+        projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
     }
 
     /**
@@ -820,8 +819,8 @@ public class Tutorial7 {
      */
     private void rasterize() {
         glUseProgram(rasterProgram);
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.get4x4(matrixBuffer));
-        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.get(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
+        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
         glBindFramebuffer(GL_FRAMEBUFFER, rasterFBO);
         glEnable(GL_DEPTH_TEST);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -877,22 +876,22 @@ public class Tutorial7 {
          * Invert the view-projection matrix to unproject NDC-space coordinates to
          * world-space vectors. See next few statements.
          */
-        projMatrix.invertPerspectiveView(viewMatrix, invViewProjMatrix);
+        invViewProjMatrix = projMatrix.invertPerspectiveView(viewMatrix);
         /*
          * Compute and set the view frustum corner rays in the shader for the shader to
          * compute the direction from the eye through a framebuffer's pixel center for a
          * given shader work item.
          */
-        viewMatrix.origin(cameraPosition);
-        glUniform3f(eyeUniform, cameraPosition.x, cameraPosition.y, cameraPosition.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray00Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, 1, 0)).sub(cameraPosition);
-        glUniform3f(ray01Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray10Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, 1, 0)).sub(cameraPosition);
-        glUniform3f(ray11Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
+        cameraPosition = viewMatrix.origin();
+        glUniform3f(eyeUniform, cameraPosition.x(), cameraPosition.y(), cameraPosition.z());
+        Float3 ray00 = invViewProjMatrix.transformProject(-1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray00Uniform, ray00.x(), ray00.y(), ray00.z());
+        Float3 ray01 = invViewProjMatrix.transformProject(-1, 1, 0).sub(cameraPosition);
+        glUniform3f(ray01Uniform, ray01.x(), ray01.y(), ray01.z());
+        Float3 ray10 = invViewProjMatrix.transformProject(1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray10Uniform, ray10.x(), ray10.y(), ray10.z());
+        Float3 ray11 = invViewProjMatrix.transformProject(1, 1, 0).sub(cameraPosition);
+        glUniform3f(ray11Uniform, ray11.x(), ray11.y(), ray11.z());
 
         /*
          * Bind level 0 of the path tracer framebuffer texture as writable and readable

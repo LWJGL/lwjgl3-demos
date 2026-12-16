@@ -10,8 +10,8 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.Callback;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.FloatBuffer;
@@ -36,8 +36,8 @@ public class GeometryShaderTest20 {
     int projMatrixUniform;
     int viewportSizeUniform;
 
-    Matrix4x3f viewMatrix = new Matrix4x3f();
-    Matrix4f projMatrix = new Matrix4f();
+    Float3x4 viewMatrix = new Float3x4();
+    Float4x4 projMatrix = new Float4x4();
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLCapabilities caps;
@@ -231,19 +231,19 @@ public class GeometryShaderTest20 {
     long lastTime = System.nanoTime();
 
     void update() {
-        projMatrix.setPerspective((float) Math.toRadians(30), (float) width / height, 0.01f, 50.0f);
+        projMatrix = Float4x4.makePerspective((float) Math.toRadians(30), (float) width / height, 0.01f, 50.0f);
         long thisTime = System.nanoTime();
         float diff = (thisTime - lastTime) / 1E9f;
         angle += diff;
-        viewMatrix.setLookAt(0.0f, 2.0f, 5.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f).rotateY(angle);
+        viewMatrix = Float3x4.makeLookAt(0.0f, 2.0f, 5.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f).rotateY(angle);
         lastTime = thisTime;
     }
 
     void render() {
         glUseProgram(this.program);
 
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.get4x4(matrixBuffer));
-        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.get(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
+        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
         glUniform2f(viewportSizeUniform, width, height);
 
         glDrawArrays(GL_TRIANGLES, 0, 3 * 2 * 6);

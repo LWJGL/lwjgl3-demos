@@ -22,8 +22,9 @@ import java.util.*;
 import java.util.regex.*;
 import java.util.stream.Collectors;
 
-import org.joml.*;
-import org.joml.Random;
+import java.util.Random;
+import org.joml2.Float2x3;
+import org.joml2.Int2;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.*;
 
@@ -50,7 +51,7 @@ public class GameOfLife {
     }
 
     private static class GolPattern {
-        List<Vector2i> points = new ArrayList<>();
+        List<Int2> points = new ArrayList<>();
         int height;
     }
 
@@ -78,8 +79,8 @@ public class GameOfLife {
 
     /* State */
     private static Callback debugProc;
-    private static Matrix3x2f proj = new Matrix3x2f();
-    private static Matrix3x2f view = new Matrix3x2f();
+    private static Float2x3 proj = new Float2x3();
+    private static Float2x3 view = new Float2x3();
     private static double mouseX, mouseDownX, mouseY, mouseDownY;
     private static boolean mouseDown;
     private static List<GolPattern> patterns = new ArrayList<>();
@@ -126,7 +127,7 @@ public class GameOfLife {
 
     private static void onScroll(long window, double x, double y) {
         float ar = (float) width / height;
-        view.scaleAroundLocal(y > 0.0 ? 1.1f : 1 / 1.1f, (float) (mouseX * 2 - width) / width * ar, -(float) (mouseY * 2 - height) / height);
+        view = view.preScaleAround(y > 0.0 ? 1.1f : 1 / 1.1f, (float) (mouseX * 2 - width) / width * ar, -(float) (mouseY * 2 - height) / height);
     }
 
     private static void onMouseMove(long window, double x, double y) {
@@ -134,7 +135,7 @@ public class GameOfLife {
         mouseY = y;
         if (mouseDown) {
             float ar = (float) width / height;
-            view.translateLocal((float) (mouseX - mouseDownX) / width * ar * 2.0f, -(float) (mouseY - mouseDownY) / height * 2.0f);
+            view = view.preTranslate((float) (mouseX - mouseDownX) / width * ar * 2.0f, -(float) (mouseY - mouseDownY) / height * 2.0f);
             mouseDownX = mouseX;
             mouseDownY = mouseY;
         }
@@ -234,8 +235,8 @@ public class GameOfLife {
     }
 
     private static void loadPattern(int x, int y, GolPattern pattern, ByteBuffer bb) {
-        for (Vector2i c : pattern.points)
-            set(x + c.x, y + c.y, bb);
+        for (Int2 c : pattern.points)
+            set(x + c.x(), y + c.y(), bb);
     }
 
     private static GolPattern choosePattern(Random rnd) {
@@ -265,7 +266,7 @@ public class GameOfLife {
                             int py = (int) ((float) (0.5f + y) / height * h.get(0));
                             if (mem.get(3 * (px + py * w.get(0))) != -1 || mem.get(3 * (px + py * w.get(0)) + 1) != -1
                                     || mem.get(3 * (px + py * w.get(0)) + 2) != -1)
-                                pat.points.add(new Vector2i(x, y));
+                                pat.points.add(new Int2(x, y));
                         }
                     stbi_image_free(mem);
                     patterns.add(pat);
@@ -288,8 +289,8 @@ public class GameOfLife {
         glUseProgram(renderProgram);
         try (MemoryStack stack = stackPush()) {
             float ar = (float) width / height;
-            proj.identity().view(-1.0f * ar, 1.0f * ar, -1, +1).mul(view);
-            glUniformMatrix4fv(renderProgramMatUniform, false, proj.get4x4(stack.mallocFloat(16)));
+            proj = Float2x3.makeView(-1.0f * ar, 1.0f * ar, -1, +1).mul(view);
+            glUniformMatrix4fv(renderProgramMatUniform, false, proj.storeCM4x4(stack.mallocFloat(16)));
         }
         glBindTexture(GL_TEXTURE_2D, textures[readTexIndex]);
         glBindVertexArray(vao);

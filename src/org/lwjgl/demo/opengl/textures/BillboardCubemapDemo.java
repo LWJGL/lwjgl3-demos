@@ -12,9 +12,9 @@ import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -57,7 +57,7 @@ public class BillboardCubemapDemo {
     int blackhole_blackholeSizeUniform;
     int blackhole_debugUniform;
 
-    Vector3f blackholePosition = new Vector3f(1.0f, 2.0f, 0.0f);
+    Float3 blackholePosition = new Float3(1.0f, 2.0f, 0.0f);
     float blackholeSize = 5.0f;
     boolean debug;
 
@@ -70,11 +70,11 @@ public class BillboardCubemapDemo {
      */
     int circleRefinement = 5;
 
-    Vector3f tmp = new Vector3f();
-    Matrix4f projMatrix = new Matrix4f();
-    Matrix4x3f viewMatrix = new Matrix4x3f();
-    Matrix4f viewProjMatrix = new Matrix4f();
-    Matrix4f invViewProjMatrix = new Matrix4f();
+    Float3 tmp = new Float3();
+    Float4x4 projMatrix = new Float4x4();
+    Float3x4 viewMatrix = new Float3x4();
+    Float4x4 viewProjMatrix = new Float4x4();
+    Float4x4 invViewProjMatrix = new Float4x4();
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLCapabilities caps;
@@ -337,24 +337,25 @@ public class BillboardCubemapDemo {
     float rot = 0.0f;
     long lastTime = System.nanoTime();
     void update() {
-        projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
-        viewMatrix.setLookAt(0.0f, 5.0f, 10.0f,
-                             0.0f, 0.0f, 0.0f,
-                             0.0f, 1.0f, 0.0f)
-                  .rotateY(rot).rotateX(rot * 0.23f).rotateZ(rot * -0.562f)
-                  .origin(tmp);
-        viewProjMatrix.set(projMatrix).mulPerspectiveAffine(viewMatrix).invert(invViewProjMatrix);
+        projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
+        viewMatrix = Float3x4.makeLookAt(0.0f, 5.0f, 10.0f,
+                                         0.0f, 0.0f, 0.0f,
+                                         0.0f, 1.0f, 0.0f)
+                             .rotateY(rot).rotateX(rot * 0.23f).rotateZ(rot * -0.562f);
+        tmp = viewMatrix.origin();
+        viewProjMatrix = projMatrix.mul(viewMatrix);
+        invViewProjMatrix = viewProjMatrix.invert();
 
         /* Update the background shader */
         glUseProgramObjectARB(backgroundProgram);
-        glUniformMatrix4fvARB(background_invViewProjUniform, false, invViewProjMatrix.get(matrixBuffer));
-        glUniform3fARB(background_cameraPositionUniform, tmp.x, tmp.y, tmp.z);
+        glUniformMatrix4fvARB(background_invViewProjUniform, false, invViewProjMatrix.storeCM(matrixBuffer));
+        glUniform3fARB(background_cameraPositionUniform, tmp.x(), tmp.y(), tmp.z());
 
         /* Update the black hole shader */
         glUseProgramObjectARB(blackholeProgram);
-        glUniformMatrix4fvARB(blackhole_viewProjUniform, false, viewProjMatrix.get(matrixBuffer));
-        glUniform3fARB(blackhole_cameraPositionUniform, tmp.x, tmp.y, tmp.z);
-        glUniform3fARB(blackhole_blackholePositionUniform, blackholePosition.x, blackholePosition.y, blackholePosition.z);
+        glUniformMatrix4fvARB(blackhole_viewProjUniform, false, viewProjMatrix.storeCM(matrixBuffer));
+        glUniform3fARB(blackhole_cameraPositionUniform, tmp.x(), tmp.y(), tmp.z());
+        glUniform3fARB(blackhole_blackholePositionUniform, blackholePosition.x(), blackholePosition.y(), blackholePosition.z());
         glUniform1fARB(blackhole_blackholeSizeUniform, blackholeSize);
         glUniform1fARB(blackhole_debugUniform, debug ? 1.0f : 0.0f);
 

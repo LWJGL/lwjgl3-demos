@@ -18,12 +18,12 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.util.Random;
 
-import org.joml.Matrix3x2f;
-import org.joml.Matrix4f;
-import org.joml.SimplexNoise;
-import org.joml.Vector2f;
-import org.joml.sampling.BestCandidateSampling;
-import org.joml.sampling.Callback2d;
+import org.lwjgl.demo.util.SimplexNoise;
+import org.lwjgl.demo.util.BestCandidateSampling;
+import org.lwjgl.demo.util.Callback2d;
+import org.joml2.Float2;
+import org.joml2.Float2x3;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.glfw.GLFWFramebufferSizeCallback;
@@ -79,14 +79,14 @@ public class GrassDemo {
 
     private float time;
 
-    private Matrix4f vpMatrix = new Matrix4f();
+    private Float4x4 vpMatrix = new Float4x4();
     private FloatBuffer mat4Buffer = BufferUtils.createFloatBuffer(4 * 4);
 
     private GLFWErrorCallback errCallback;
     private GLFWFramebufferSizeCallback fbCallback;
     private GLFWKeyCallback keyCallback;
     private Callback debugProc;
-    private Vector2f[] grassPatchPositions = new Vector2f[NUM_GRASS_PATCHES];
+    private Float2[] grassPatchPositions = new Float2[NUM_GRASS_PATCHES];
     private final FloatBuffer grassDisplacement = BufferUtils.createFloatBuffer(NUM_GRASS_PATCHES * 2);
     private long lastTime = System.nanoTime();
 
@@ -160,15 +160,15 @@ public class GrassDemo {
         float diff = (thisTime - lastTime) / 1E9f;
         lastTime = thisTime;
         time += diff;
-        vpMatrix.setPerspective((float) Math.toRadians(30), (float) width / height, 0.1f, 300.0f).lookAt(4, 7, 110, 0, 0, 80, 0, 1, 0).rotateY(time*0.01f);
+        vpMatrix = Float4x4.makePerspective((float) Math.toRadians(30), (float) width / height, 0.1f, 300.0f).lookAt(4, 7, 110, 0, 0, 80, 0, 1, 0).rotateY(time*0.01f);
         /* Update grass displacement using simplex noise */
         grassDisplacement.clear();
         for (int i = 0; i < NUM_GRASS_PATCHES; i++) {
-            Vector2f g = grassPatchPositions[i];
+            Float2 g = grassPatchPositions[i];
             grassDisplacement.put(
-                    DISPLACEMENT_FACTOR * SimplexNoise.noise(g.x * NOISE_SPATIAL_FACTOR_X + time * NOISE_TIME_FACTOR, g.y * NOISE_SPATIAL_FACTOR_Y + time * NOISE_TIME_FACTOR));
+                    DISPLACEMENT_FACTOR * SimplexNoise.noise(g.x() * NOISE_SPATIAL_FACTOR_X + time * NOISE_TIME_FACTOR, g.y() * NOISE_SPATIAL_FACTOR_Y + time * NOISE_TIME_FACTOR));
             grassDisplacement.put(
-                    DISPLACEMENT_FACTOR * SimplexNoise.noise(g.y * NOISE_SPATIAL_FACTOR_Y + time * NOISE_TIME_FACTOR, g.x * NOISE_SPATIAL_FACTOR_X + time * NOISE_TIME_FACTOR));
+                    DISPLACEMENT_FACTOR * SimplexNoise.noise(g.y() * NOISE_SPATIAL_FACTOR_Y + time * NOISE_TIME_FACTOR, g.x() * NOISE_SPATIAL_FACTOR_X + time * NOISE_TIME_FACTOR));
         }
         grassDisplacement.flip();
         glBindBuffer(GL_ARRAY_BUFFER, grassDisplacementVbo);
@@ -180,7 +180,7 @@ public class GrassDemo {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         // Render ground
         glUseProgram(groundProgram);
-        glUniformMatrix4fv(groundVpMatrixUniform, false, vpMatrix.get(mat4Buffer));
+        glUniformMatrix4fv(groundVpMatrixUniform, false, vpMatrix.storeCM(mat4Buffer));
         ARBVertexArrayObject.glBindVertexArray(groundVao);
         glDrawArrays(GL_TRIANGLES, 0, 6);
         ARBVertexArrayObject.glBindVertexArray(0);
@@ -194,7 +194,7 @@ public class GrassDemo {
         glBindTexture(GL_TEXTURE_2D, grassTex2);
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, grassTex3);
-        glUniformMatrix4fv(grassVpMatrixUniform, false, vpMatrix.get(mat4Buffer));
+        glUniformMatrix4fv(grassVpMatrixUniform, false, vpMatrix.storeCM(mat4Buffer));
         ARBVertexArrayObject.glBindVertexArray(grassVao);
         ARBDrawInstanced.glDrawArraysInstancedARB(GL_TRIANGLES, 0, 6 * NUM_FACES_PER_PATCH, NUM_GRASS_PATCHES);
         ARBVertexArrayObject.glBindVertexArray(0);
@@ -326,7 +326,7 @@ public class GrassDemo {
             public void onNewSample(float x, float y) {
                 float px = x * MEADOW_SIZE;
                 float py = y * MEADOW_SIZE;
-                grassPatchPositions[index++] = new Vector2f(px, py);
+                grassPatchPositions[index++] = new Float2(px, py);
                 pb.put(x * MEADOW_SIZE).put(y * MEADOW_SIZE).put(rnd.nextFloat() * 0.2f + 0.9f).put((SimplexNoise.noise(x*2.342f, y*2.0352f) + 1.0f)*0.5f);
             }
         });
@@ -334,11 +334,10 @@ public class GrassDemo {
         // Generate the random rotations for each grass patch
         FloatBuffer rb = BufferUtils.createFloatBuffer(NUM_GRASS_PATCHES * 4);
         Random rnd = new Random();
-        Matrix3x2f m = new Matrix3x2f();
         for (int i = 0; i < NUM_GRASS_PATCHES; i++) {
             float angle = 2.0f * (float) Math.PI * rnd.nextFloat();
-            m.rotation(angle);
-            rb.put(m.m00).put(m.m01).put(m.m10).put(m.m11);
+            Float2x3 m = Float2x3.makeRotation(angle);
+            rb.put(m.m00()).put(m.m10()).put(m.m01()).put(m.m11());
         }
         rb.flip();
         grassVao = ARBVertexArrayObject.glGenVertexArrays();

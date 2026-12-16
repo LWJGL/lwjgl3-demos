@@ -18,8 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.demo.util.MagicaVoxelLoader;
 import org.lwjgl.glfw.*;
@@ -56,11 +56,11 @@ public class RayMarchingVolumeTexture {
 
     private int vao;
     private final FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
-    private final Matrix4f projMatrix = new Matrix4f();
-    private final Matrix4f viewMatrix = new Matrix4f().setLookAt(100, 20, 100, 100, 0, 0, 0, 1, 0);
-    private final Matrix4f modelMatrix = new Matrix4f();
-    private final Matrix4f mvpMatrix = new Matrix4f();
-    private final Matrix4f invModelMatrix = new Matrix4f();
+    private Float4x4 projMatrix = new Float4x4();
+    private Float4x4 viewMatrix = Float4x4.makeLookAt(100, 20, 100, 100, 0, 0, 0, 1, 0);
+    private Float4x4 modelMatrix = new Float4x4();
+    private Float4x4 mvpMatrix = new Float4x4();
+    private Float4x4 invModelMatrix = new Float4x4();
     private final List<Volume> volumes = new ArrayList<>();
     private float mouseX, mouseY;
     private boolean mouseDown;
@@ -71,28 +71,28 @@ public class RayMarchingVolumeTexture {
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor *= 3.0f;
         if (keydown[GLFW_KEY_W]) {
-            viewMatrix.translateLocal(0, 0, factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, factor * dt);
         }
         if (keydown[GLFW_KEY_S]) {
-            viewMatrix.translateLocal(0, 0, -factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, -factor * dt);
         }
         if (keydown[GLFW_KEY_A]) {
-            viewMatrix.translateLocal(factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(factor * dt, 0, 0);
         }
         if (keydown[GLFW_KEY_D]) {
-            viewMatrix.translateLocal(-factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(-factor * dt, 0, 0);
         }
         if (keydown[GLFW_KEY_Q]) {
-            viewMatrix.rotateLocalZ(-dt);
+            viewMatrix = viewMatrix.preRotateZ(-dt);
         }
         if (keydown[GLFW_KEY_E]) {
-            viewMatrix.rotateLocalZ(dt);
+            viewMatrix = viewMatrix.preRotateZ(dt);
         }
         if (keydown[GLFW_KEY_LEFT_CONTROL]) {
-            viewMatrix.translateLocal(0, factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, factor * dt, 0);
         }
         if (keydown[GLFW_KEY_SPACE]) {
-            viewMatrix.translateLocal(0, -factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, -factor * dt, 0);
         }
     }
 
@@ -125,8 +125,8 @@ public class RayMarchingVolumeTexture {
             if (mouseDown) {
                 float deltaX = (float) x - RayMarchingVolumeTexture.this.mouseX;
                 float deltaY = (float) y - RayMarchingVolumeTexture.this.mouseY;
-                RayMarchingVolumeTexture.this.viewMatrix.rotateLocalY(deltaX * 0.01f);
-                RayMarchingVolumeTexture.this.viewMatrix.rotateLocalX(deltaY * 0.01f);
+                RayMarchingVolumeTexture.this.viewMatrix = RayMarchingVolumeTexture.this.viewMatrix.preRotateY(deltaX * 0.01f);
+                RayMarchingVolumeTexture.this.viewMatrix = RayMarchingVolumeTexture.this.viewMatrix.preRotateX(deltaY * 0.01f);
             }
             RayMarchingVolumeTexture.this.mouseX = (float) x;
             RayMarchingVolumeTexture.this.mouseY = (float) y;
@@ -263,11 +263,11 @@ public class RayMarchingVolumeTexture {
     }
     private void renderVolume(Volume v) {
         glBindTexture(GL_TEXTURE_3D, v.tex);
-        modelMatrix.translation(v.x, v.y, v.z).scale(v.w, v.h, v.d);
-        projMatrix.mul(viewMatrix, mvpMatrix).mul(modelMatrix);
-        glUniformMatrix4fv(mvpUniform, false, mvpMatrix.get(matrixBuffer));
-        modelMatrix.invert(invModelMatrix);
-        glUniformMatrix4fv(invModelUniform, false, invModelMatrix.get(matrixBuffer));
+        modelMatrix = Float4x4.makeTranslation(v.x, v.y, v.z).scale(v.w, v.h, v.d);
+        mvpMatrix = projMatrix.mul(viewMatrix).mul(modelMatrix);
+        glUniformMatrix4fv(mvpUniform, false, mvpMatrix.storeCM(matrixBuffer));
+        invModelMatrix = modelMatrix.invert();
+        glUniformMatrix4fv(invModelUniform, false, invModelMatrix.storeCM(matrixBuffer));
         glUniform3f(sizeUniform, v.w, v.h, v.d);
         glDrawElements(GL_TRIANGLE_STRIP, 14, GL_UNSIGNED_SHORT, 0L);
     }
@@ -279,11 +279,11 @@ public class RayMarchingVolumeTexture {
             update(dt);
             lastTime = thisTime;
             glfwPollEvents();
-            projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 0.1f, 1000.0f);
+            projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 0.1f, 1000.0f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             glUseProgram(this.program);
-            Vector3f camPos = viewMatrix.originAffine(new Vector3f());
-            glUniform3f(camPositionUniform, camPos.x, camPos.y, camPos.z);
+            Float3 camPos = viewMatrix.originAffine();
+            glUniform3f(camPositionUniform, camPos.x(), camPos.y(), camPos.z());
             glBindVertexArray(vao);
             for (Volume volume : volumes)
                 renderVolume(volume);

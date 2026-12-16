@@ -11,8 +11,8 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -50,9 +50,9 @@ public class EnvironmentDemo {
     ByteBuffer vertices;
     int invViewProjUniform;
 
-    Matrix4f projMatrix = new Matrix4f();
-    Matrix4x3f viewMatrix = new Matrix4x3f();
-    Matrix4f invViewProjMatrix = new Matrix4f();
+    Float4x4 projMatrix = new Float4x4();
+    Float3x4 viewMatrix = new Float3x4();
+    Float4x4 invViewProjMatrix = new Float4x4();
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLCapabilities caps;
@@ -221,10 +221,10 @@ public class EnvironmentDemo {
     }
 
     void update() {
-        projMatrix.setPerspective((float) Math.toRadians(fov), (float) width / height, 0.01f, 100.0f);
-        viewMatrix.rotationX(rotX).rotateY(rotY);
-        projMatrix.invertPerspectiveView(viewMatrix, invViewProjMatrix);
-        glUniformMatrix4fvARB(invViewProjUniform, false, invViewProjMatrix.get(matrixBuffer));
+        projMatrix = Float4x4.makePerspective((float) Math.toRadians(fov), (float) width / height, 0.01f, 100.0f);
+        viewMatrix = Float3x4.makeRotationX(rotX).rotateY(rotY);
+        invViewProjMatrix = projMatrix.invertPerspectiveView(viewMatrix);
+        glUniformMatrix4fvARB(invViewProjUniform, false, invViewProjMatrix.storeCM(matrixBuffer));
     }
 
     static void render() {

@@ -20,8 +20,8 @@ import java.io.*;
 import java.nio.*;
 import java.util.*;
 
-import org.joml.*;
-import org.joml.Math;
+import org.joml2.*;
+import org.joml2.Math;
 import org.lwjgl.demo.util.*;
 import org.lwjgl.demo.util.FacePacker.PackResult;
 import org.lwjgl.demo.util.GreedyMeshing.Face;
@@ -47,9 +47,9 @@ public class VoxelLightmapping {
     private long window;
     private int width = 1600;
     private int height = 940;
-    private final Matrix4f pMat = new Matrix4f();
-    private final Matrix4x3f vMat = new Matrix4x3f().lookAt(-40, 60, 140, 90, 0, 40, 0, 1, 0);
-    private final Matrix4f mvpMat = new Matrix4f();
+    private Float4x4 pMat = new Float4x4();
+    private Float3x4 vMat = Float3x4.makeLookAt(-40, 60, 140, 90, 0, 40, 0, 1, 0);
+    private Float4x4 mvpMat = new Float4x4();
     private final Material[] materials = new Material[256];
     private Callback debugProc;
 
@@ -85,8 +85,8 @@ public class VoxelLightmapping {
         if (mouseDown) {
             float deltaX = (float) (x - mouseX);
             float deltaY = (float) (y - mouseY);
-            vMat.rotateLocalY(deltaX * 0.01f);
-            vMat.rotateLocalX(deltaY * 0.01f);
+            vMat = vMat.preRotateY(deltaX * 0.01f);
+            vMat = vMat.preRotateX(deltaY * 0.01f);
         }
         mouseX = x;
         mouseY = y;
@@ -630,28 +630,29 @@ public class VoxelLightmapping {
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor = 40.0f;
         if (keydown[GLFW_KEY_W])
-            vMat.translateLocal(0, 0, factor * dt);
+            vMat = vMat.preTranslate(0, 0, factor * dt);
         if (keydown[GLFW_KEY_S])
-            vMat.translateLocal(0, 0, -factor * dt);
+            vMat = vMat.preTranslate(0, 0, -factor * dt);
         if (keydown[GLFW_KEY_A])
-            vMat.translateLocal(factor * dt, 0, 0);
+            vMat = vMat.preTranslate(factor * dt, 0, 0);
         if (keydown[GLFW_KEY_D])
-            vMat.translateLocal(-factor * dt, 0, 0);
+            vMat = vMat.preTranslate(-factor * dt, 0, 0);
         if (keydown[GLFW_KEY_Q])
-            vMat.rotateLocalZ(-factor * dt);
+            vMat = vMat.preRotateZ(-factor * dt);
         if (keydown[GLFW_KEY_E])
-            vMat.rotateLocalZ(factor * dt);
+            vMat = vMat.preRotateZ(factor * dt);
         if (keydown[GLFW_KEY_LEFT_CONTROL])
-            vMat.translateLocal(0, factor * dt, 0);
+            vMat = vMat.preTranslate(0, factor * dt, 0);
         if (keydown[GLFW_KEY_SPACE])
-            vMat.translateLocal(0, -factor * dt, 0);
+            vMat = vMat.preTranslate(0, -factor * dt, 0);
     }
+
 
     private void update(float dt) {
         handleKeyboardInput(dt);
-        vMat.withLookAtUp(0, 1, 0);
-        pMat.setPerspective(Math.toRadians(50.0f), (float) width / height, 0.1f, 1200.0f);
-        pMat.mulPerspectiveAffine(vMat, mvpMat);
+        vMat = vMat.withLookAtUp(0, 1, 0);
+        pMat = Float4x4.makePerspective(Math.toRadians(50.0f), (float) width / height, 0.1f, 1200.0f);
+        mvpMat = pMat.mul(vMat);
     }
 
     private int offsetForLod(int lod) {
@@ -670,7 +671,7 @@ public class VoxelLightmapping {
         glClearColor(0.42f, 0.53f, 0.69f, 0.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         try (MemoryStack stack = stackPush()) {
-            glUniformMatrix4fv(rasterProgramMvpUniform, false, mvpMat.get(stack.mallocFloat(16)));
+            glUniformMatrix4fv(rasterProgramMvpUniform, false, mvpMat.storeCM(stack.mallocFloat(16)));
         }
         glUniform2i(rasterProgramLightmapSizeUniform, lightmapTexWidth, lightmapTexHeight);
         glUniform1f(rasterProgramLodUniform, lod);
@@ -721,31 +722,29 @@ public class VoxelLightmapping {
 
     private static class VoxelField {
         int w, d;
-        Vector3i min;
-        Vector3i max;
+        Int3 min;
+        Int3 max;
         byte[] field;
     }
 
     private VoxelField buildVoxelField() throws IOException {
         System.out.println("Building voxel field...");
-        Vector3i dims = new Vector3i();
-        Vector3i min = new Vector3i(Integer.MAX_VALUE);
-        Vector3i max = new Vector3i(Integer.MIN_VALUE);
+        Int3[] dims = { new Int3() };
+        Int3[] min = { new Int3(Integer.MAX_VALUE) };
+        Int3[] max = { new Int3(Integer.MIN_VALUE) };
         byte[] field = new byte[(256 + 2) * (256 + 2) * (256 + 2)];
         try (InputStream is = getSystemResourceAsStream("org/lwjgl/demo/models/mikelovesrobots_mmmm/scene_house5.vox");
              BufferedInputStream bis = new BufferedInputStream(is)) {
             new MagicaVoxelLoader().read(bis, new MagicaVoxelLoader.Callback() {
                 public void voxel(int x, int y, int z, byte c) {
-                    y = dims.z - y - 1;
-                    field[idx(x, z, y, dims.x, dims.z)] = c;
-                    min.set(Math.min(min.x, x), Math.min(min.y, z), Math.min(min.z, y));
-                    max.set(Math.max(max.x, x), Math.max(max.y, z), Math.max(max.z, y));
+                    y = dims[0].z() - y - 1;
+                    field[idx(x, z, y, dims[0].x(), dims[0].z())] = c;
+                    min[0] = new Int3(Math.min(min[0].x(), x), Math.min(min[0].y(), z), Math.min(min[0].z(), y));
+                    max[0] = new Int3(Math.max(max[0].x(), x), Math.max(max[0].y(), z), Math.max(max[0].z(), y));
                 }
 
                 public void size(int x, int y, int z) {
-                    dims.x = x;
-                    dims.y = z;
-                    dims.z = y;
+                    dims[0] = new Int3(x, z, y);
                 }
 
                 public void paletteMaterial(int i, Material mat) {
@@ -753,13 +752,13 @@ public class VoxelLightmapping {
                 }
             });
         }
-        System.out.println("Voxel field dimensions: " + dims);
-        System.out.println("Actual voxel data: " + min + " - " + max);
+        System.out.println("Voxel field dimensions: " + dims[0]);
+        System.out.println("Actual voxel data: " + min[0] + " - " + max[0]);
         VoxelField res = new VoxelField();
-        res.w = dims.x;
-        res.d = dims.z;
-        res.min = min;
-        res.max = max;
+        res.w = dims[0].x();
+        res.d = dims[0].z();
+        res.min = min[0];
+        res.max = max[0];
         res.field = field;
         return res;
     }
@@ -767,7 +766,7 @@ public class VoxelLightmapping {
     private ArrayList<Face> buildFaces(VoxelField vf) {
         System.out.println("Building faces...");
         /* Greedy-meshing */
-        GreedyMeshing gm = new GreedyMeshing(vf.min.x, vf.min.y, vf.min.z, vf.max.x, vf.max.y, vf.max.z, vf.w, vf.d);
+        GreedyMeshing gm = new GreedyMeshing(vf.min.x(), vf.min.y(), vf.min.z(), vf.max.x(), vf.max.y(), vf.max.z(), vf.w, vf.d);
         ArrayList<Face> faces = new ArrayList<>();
         gm.mesh(vf.field, new GreedyMeshing.FaceConsumer() {
             public void consume(int u0, int v0, int u1, int v1, int p, int s, int v) {
@@ -786,7 +785,7 @@ public class VoxelLightmapping {
         System.out.println("Num voxels after culling: " + numRetainedVoxels);
         /* Greedy voxeling */
         ArrayList<Voxel> voxels = new ArrayList<>();
-        GreedyVoxels gv = new GreedyVoxels(field.min.y, field.max.y, field.w, field.d, (x, y, z, w, h, d, v) ->
+        GreedyVoxels gv = new GreedyVoxels(field.min.y(), field.max.y(), field.w, field.d, (x, y, z, w, h, d, v) ->
                 voxels.add(new Voxel(x, y, z, w - 1, h - 1, d - 1, v)));
         gv.singleOpaque = true;
         gv.merge(field.field);

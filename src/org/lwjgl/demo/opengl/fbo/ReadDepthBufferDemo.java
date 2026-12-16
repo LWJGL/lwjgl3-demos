@@ -12,8 +12,8 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -46,7 +46,7 @@ public class ReadDepthBufferDemo {
     /**
      * The scene as (min, max) axis-aligned boxes.
      */
-    private static Vector3f[] boxes = Scene.boxes;
+    private static Float3[] boxes = Scene.boxes;
 
     private long window;
     private int width = 1024;
@@ -63,8 +63,8 @@ public class ReadDepthBufferDemo {
     private int viewProjMatrixUniform;
     private int inverseMatrixUniform;
 
-    private Matrix4f camera = new Matrix4f();
-    private Matrix4f invCamera = new Matrix4f();
+    private Float4x4 camera = new Float4x4();
+    private Float4x4 invCamera = new Float4x4();
     private float mouseDownX;
     private float mouseX;
     private boolean mouseDown;
@@ -73,9 +73,9 @@ public class ReadDepthBufferDemo {
     private float currRotationAboutY = 0.0f;
     private float rotationAboutY = 0.0f;
 
-    private Vector3f tmpVector = new Vector3f();
-    private Vector3f cameraLookAt = new Vector3f(0.0f, 0.5f, 0.0f);
-    private Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    private Float3 tmpVector = new Float3();
+    private Float3 cameraLookAt = new Float3(0.0f, 0.5f, 0.0f);
+    private Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
     private FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLFWErrorCallback errCallback;
@@ -311,14 +311,14 @@ public class ReadDepthBufferDemo {
         }
 
         /* Rotate camera about Y axis. */
-        tmpVector.set((float) sin(-currRotationAboutY) * 3.0f, 2.0f, (float) cos(-currRotationAboutY) * 3.0f);
-        camera.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
+        tmpVector = new Float3((float) sin(-currRotationAboutY) * 3.0f, 2.0f, (float) cos(-currRotationAboutY) * 3.0f);
+        camera = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
         if (reconstructViewSpace) {
-            camera.invertPerspective(invCamera);
+            invCamera = camera.invertPerspective();
         }
-        camera.lookAt(tmpVector, cameraLookAt, cameraUp);
+        camera = camera.lookAt(tmpVector, cameraLookAt, cameraUp);
         if (!reconstructViewSpace) {
-            camera.invert(invCamera);
+            invCamera = camera.invert();
         }
 
         if (resetFramebuffer) {
@@ -332,7 +332,7 @@ public class ReadDepthBufferDemo {
         glUseProgram(depthOnlyProgram);
 
         /* Update matrices in shader */
-        glUniformMatrix4fv(viewProjMatrixUniform, false, camera.get(matrixBuffer));
+        glUniformMatrix4fv(viewProjMatrixUniform, false, camera.storeCM(matrixBuffer));
 
         /* Rasterize the boxes into the FBO */
         glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, fbo);
@@ -351,7 +351,7 @@ public class ReadDepthBufferDemo {
         glUseProgram(fullScreenQuadProgram);
 
         /* Set the inverse(proj * view) matrix in the shader */
-        glUniformMatrix4fv(inverseMatrixUniform, false, invCamera.get(matrixBuffer));
+        glUniformMatrix4fv(inverseMatrixUniform, false, invCamera.storeCM(matrixBuffer));
 
         glBindBuffer(GL_ARRAY_BUFFER, fullScreenQuadVbo);
         glEnableVertexAttribArray(0);

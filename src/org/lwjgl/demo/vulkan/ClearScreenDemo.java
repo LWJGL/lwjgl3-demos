@@ -7,7 +7,7 @@ package org.lwjgl.demo.vulkan;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
-import static org.joml.Math.*;
+import static org.joml2.Math.*;
 import static org.lwjgl.demo.vulkan.VKUtil.*;
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
@@ -23,7 +23,7 @@ import java.io.*;
 import java.nio.*;
 import java.util.*;
 
-import org.joml.Vector2i;
+import org.joml2.Int2;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.system.*;
@@ -436,11 +436,11 @@ public class ClearScreenDemo {
         }
     }
 
-    private static Vector2i determineSwapchainExtents(VkSurfaceCapabilitiesKHR surfCaps) {
+    private static Int2 determineSwapchainExtents(VkSurfaceCapabilitiesKHR surfCaps) {
         VkExtent2D extent = surfCaps.currentExtent();
-        Vector2i ret = new Vector2i(extent.width(), extent.height());
+        Int2 ret = new Int2(extent.width(), extent.height());
         if (extent.width() == -1) {
-            ret.set(max(min(1280, surfCaps.maxImageExtent().width()), surfCaps.minImageExtent().width()),
+            ret = new Int2(max(min(1280, surfCaps.maxImageExtent().width()), surfCaps.minImageExtent().width()),
                     max(min(720, surfCaps.maxImageExtent().height()), surfCaps.minImageExtent().height()));
         }
         return ret;
@@ -463,7 +463,7 @@ public class ClearScreenDemo {
             if (pSurfaceCapabilities.maxImageCount() > 0)
                 imageCount = min(imageCount, pSurfaceCapabilities.maxImageCount());
             ColorFormatAndSpace surfaceFormat = determineSurfaceFormat(deviceAndQueueFamilies.physicalDevice, surface);
-            Vector2i swapchainExtents = determineSwapchainExtents(pSurfaceCapabilities);
+            Int2 swapchainExtents = determineSwapchainExtents(pSurfaceCapabilities);
             LongBuffer pSwapchain = stack.mallocLong(1);
             _CHECK_(vkCreateSwapchainKHR(device, VkSwapchainCreateInfoKHR
                 .calloc(stack)
@@ -472,7 +472,7 @@ public class ClearScreenDemo {
                 .minImageCount(imageCount)
                 .imageFormat(surfaceFormat.colorFormat)
                 .imageColorSpace(surfaceFormat.colorSpace)
-                .imageExtent(e -> e.width(swapchainExtents.x).height(swapchainExtents.y))
+                .imageExtent(e -> e.width(swapchainExtents.x()).height(swapchainExtents.y()))
                 .imageArrayLayers(1)
                 .imageUsage(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)
                 .imageSharingMode(VK_SHARING_MODE_EXCLUSIVE)
@@ -513,7 +513,7 @@ public class ClearScreenDemo {
                         "Failed to create image view");
                 imageViews[i] = pImageView.get(0);
             }
-            return new Swapchain(swapchain, images, imageViews, swapchainExtents.x, swapchainExtents.y, surfaceFormat);
+            return new Swapchain(swapchain, images, imageViews, swapchainExtents.x(), swapchainExtents.y(), surfaceFormat);
         }
     }
 

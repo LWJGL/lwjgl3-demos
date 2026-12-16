@@ -4,10 +4,10 @@
  */
 package org.lwjgl.demo.opengl.assimp;
 
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.*;
@@ -64,16 +64,16 @@ public class WavefrontObjDemo {
 
     Model model;
 
-    Matrix4x3f modelMatrix = new Matrix4x3f().rotateY(0.5f * (float) Math.PI).scale(1.5f, 1.5f, 1.5f);
-    Matrix4x3f viewMatrix = new Matrix4x3f();
-    Matrix4f projectionMatrix = new Matrix4f();
-    Matrix4f viewProjectionMatrix = new Matrix4f();
-    Vector3f viewPosition = new Vector3f();
-    Vector3f lightPosition = new Vector3f(-5f, 5f, 5f);
+    Float3x4 modelMatrix = Float3x4.makeRotationY(0.5f * (float) Math.PI).scale(1.5f, 1.5f, 1.5f);
+    Float3x4 viewMatrix = new Float3x4();
+    Float4x4 projectionMatrix = new Float4x4();
+    Float4x4 viewProjectionMatrix = new Float4x4();
+    Float3 viewPosition = new Float3();
+    Float3 lightPosition = new Float3(-5f, 5f, 5f);
 
     private FloatBuffer modelMatrixBuffer = BufferUtils.createFloatBuffer(4 * 4);
     private FloatBuffer viewProjectionMatrixBuffer = BufferUtils.createFloatBuffer(4 * 4);
-    private Matrix3f normalMatrix = new Matrix3f();
+    private Float3x3 normalMatrix = new Float3x3();
     private FloatBuffer normalMatrixBuffer = BufferUtils.createFloatBuffer(3 * 3);
     private FloatBuffer lightPositionBuffer = BufferUtils.createFloatBuffer(3);
     private FloatBuffer viewPositionBuffer = BufferUtils.createFloatBuffer(3);
@@ -266,12 +266,12 @@ public class WavefrontObjDemo {
     }
 
     void update() {
-        projectionMatrix.setPerspective((float) Math.toRadians(fov), (float) width / height, 0.01f,
+        projectionMatrix = Float4x4.makePerspective((float) Math.toRadians(fov), (float) width / height, 0.01f,
                 100.0f);
-        viewPosition.set(10f * (float) Math.cos(rotation), 10f, 10f * (float) Math.sin(rotation));
-        viewMatrix.setLookAt(viewPosition.x, viewPosition.y, viewPosition.z, 0f, 0f, 0f, 0f, 1f,
+        viewPosition = new Float3(10f * (float) Math.cos(rotation), 10f, 10f * (float) Math.sin(rotation));
+        viewMatrix = Float3x4.makeLookAt(viewPosition.x(), viewPosition.y(), viewPosition.z(), 0f, 0f, 0f, 0f, 1f,
                 0f);
-        projectionMatrix.mul(viewMatrix, viewProjectionMatrix);
+        viewProjectionMatrix = projectionMatrix.mul(viewMatrix);
     }
 
     void render() {
@@ -285,13 +285,13 @@ public class WavefrontObjDemo {
             glBindBufferARB(GL_ARRAY_BUFFER_ARB, mesh.normalArrayBuffer);
             glVertexAttribPointerARB(normalAttribute, 3, GL_FLOAT, false, 0, 0);
 
-            glUniformMatrix4fvARB(modelMatrixUniform, false, modelMatrix.get4x4(modelMatrixBuffer));
+            glUniformMatrix4fvARB(modelMatrixUniform, false, modelMatrix.storeCM4x4(modelMatrixBuffer));
             glUniformMatrix4fvARB(viewProjectionMatrixUniform, false,
-                    viewProjectionMatrix.get(viewProjectionMatrixBuffer));
-            normalMatrix.set(modelMatrix).invert().transpose();
-            glUniformMatrix3fvARB(normalMatrixUniform, false, normalMatrix.get(normalMatrixBuffer));
-            glUniform3fvARB(lightPositionUniform, lightPosition.get(lightPositionBuffer));
-            glUniform3fvARB(viewPositionUniform, viewPosition.get(viewPositionBuffer));
+                    viewProjectionMatrix.storeCM(viewProjectionMatrixBuffer));
+            normalMatrix = new Float3x3(modelMatrix).invert().transpose();
+            glUniformMatrix3fvARB(normalMatrixUniform, false, normalMatrix.storeCM(normalMatrixBuffer));
+            glUniform3fvARB(lightPositionUniform, lightPosition.store(lightPositionBuffer));
+            glUniform3fvARB(viewPositionUniform, viewPosition.store(viewPositionBuffer));
 
             Model.Material material = model.materials.get(mesh.mesh.mMaterialIndex());
             nglUniform3fvARB(ambientColorUniform, 1, material.mAmbientColor.address());

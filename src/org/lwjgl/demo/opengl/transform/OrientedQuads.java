@@ -15,10 +15,10 @@ import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 
-import org.joml.Math;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
+import org.joml2.Math;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.stb.STBImage;
@@ -71,21 +71,21 @@ public class OrientedQuads {
       STBImage.stbi_image_free(img);
     }
 
-    Matrix4f projMatrix = new Matrix4f();
-    Matrix4x3f viewMatrix = new Matrix4x3f();
-    Matrix4x3f modelMatrix = new Matrix4x3f();
-    Matrix4x3f modelViewMatrix = new Matrix4x3f();
+    Float4x4 projMatrix = new Float4x4();
+    Float3x4 viewMatrix = new Float3x4();
+    Float3x4 modelMatrix = new Float3x4();
+    Float3x4 modelViewMatrix = new Float3x4();
     FloatBuffer fb = BufferUtils.createFloatBuffer(16);
 
     while (!glfwWindowShouldClose(window)) {
       glViewport(0, 0, width, height);
-      projMatrix.setPerspective((float) Math.toRadians(40), (float) width / height, 0.01f, 100.0f);
+      projMatrix = Float4x4.makePerspective((float) Math.toRadians(40), (float) width / height, 0.01f, 100.0f);
       glMatrixMode(GL_PROJECTION);
-      glLoadMatrixf(projMatrix.get(fb));
+      glLoadMatrixf(projMatrix.storeCM(fb));
 
-      Vector3f cameraPosition = new Vector3f(0, 6, 10);
-      viewMatrix.setLookAt(
-          cameraPosition.x, cameraPosition.y, cameraPosition.z,
+      Float3 cameraPosition = new Float3(0, 6, 10);
+      viewMatrix = Float3x4.makeLookAt(
+          cameraPosition.x(), cameraPosition.y(), cameraPosition.z(),
           0.0f, -1.0f, 0.0f,
           0.0f, 1.0f, 0.0f);
       glMatrixMode(GL_MODELVIEW);
@@ -94,30 +94,31 @@ public class OrientedQuads {
       // Render some grid of quads at different x and z positions
       for (int x = -2; x <= 2; x++) {
         for (int z = -2; z <= 2; z++) {
-          Vector3f quadPosition = new Vector3f(x * 2.0f, 0, z * 2.0f);
-          Vector3f targetPosition = new Vector3f();
-          Vector3f quadToTarget = new Vector3f(targetPosition).sub(quadPosition);
-          Vector3f quadToCamera = new Vector3f(cameraPosition).sub(quadPosition);
-          modelMatrix
-            .setLookAt(quadPosition, targetPosition, quadToCamera)
+          Float3 quadPosition = new Float3(x * 2.0f, 0, z * 2.0f);
+          Float3 targetPosition = new Float3();
+          Float3 quadToTarget = targetPosition.sub(quadPosition);
+          Float3 quadToCamera = cameraPosition.sub(quadPosition);
+          modelMatrix = Float3x4
+            .makeLookAt(quadPosition, targetPosition, quadToCamera)
             .invert()
             .rotateXYZ((float) Math.toRadians(-90), 0, (float) Math.toRadians(90));
           // instead of rotateXYZ, we can also do: .mapnZnXY()
           /*
           // or:
-          modelMatrix
-            .translation(quadPosition)
+          modelMatrix = Float3x4
+            .makeTranslation(quadPosition)
             .rotateTowards(quadToTarget, quadToCamera)
             .rotateXYZ((float) Math.toRadians(-90), 0, (float) Math.toRadians(-90));
           // instead of rotateXYZ, we can also do: .mapZXY()
           // or:
-          quadToTarget.normalize();
-          modelMatrix
-            .billboardCylindrical(quadPosition, cameraPosition, quadToTarget)
+          quadToTarget = quadToTarget.normalize();
+          modelMatrix = Float3x4
+            .makeBillboardCylindrical(quadPosition, cameraPosition, quadToTarget)
             .rotateZ((float) Math.toRadians(90));
           // instead of rotateZ, we can also do: .mapYnXZ()
            */
-          glLoadMatrixf(viewMatrix.mul(modelMatrix, modelViewMatrix).get4x4(fb));
+          modelViewMatrix = viewMatrix.mul(modelMatrix);
+          glLoadMatrixf(modelViewMatrix.storeCM4x4(fb));
           renderQuad();
         }
       }

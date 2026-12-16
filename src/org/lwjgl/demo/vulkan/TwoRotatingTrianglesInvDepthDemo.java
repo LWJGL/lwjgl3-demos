@@ -19,7 +19,8 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
 
-import org.joml.Matrix4f;
+import org.joml2.DepthRange;
+import org.joml2.Float4x4;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.glfw.GLFWFramebufferSizeCallback;
 import org.lwjgl.glfw.GLFWKeyCallback;
@@ -1175,9 +1176,8 @@ public class TwoRotatingTrianglesInvDepthDemo {
     }
 
     private static void updateUbo(VkDevice device, UboDescriptor ubo, float angle) {
-        Matrix4f m = new Matrix4f()
-                .scale(1, -1, 1) // <- correcting viewport transformation (what Direct3D does, too)
-                .perspective((float) Math.toRadians(45.0f), (float) width / height, 10.0f, 0.1f, true)
+        Float4x4 m = Float4x4.makeScaling(1, -1, 1) // <- correcting viewport transformation (what Direct3D does, too)
+                .perspective((float) Math.toRadians(45.0f), (float) width / height, 10.0f, 0.1f, DepthRange.ZERO_TO_ONE)
                 .lookAt(0, 1, 3,
                         0, 0, 0,
                         0, 1, 0)
@@ -1190,7 +1190,7 @@ public class TwoRotatingTrianglesInvDepthDemo {
             throw new AssertionError("Failed to map UBO memory: " + translateVulkanResult(err));
         }
         ByteBuffer matrixBuffer = memByteBuffer(data, 16 * 4);
-        m.get(matrixBuffer);
+        m.storeCM(matrixBuffer);
         vkUnmapMemory(device, ubo.memory);
     }
 

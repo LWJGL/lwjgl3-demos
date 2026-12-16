@@ -4,15 +4,17 @@
  */
 package org.lwjgl.demo.opengl.camera;
 
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float2;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4;
+import org.joml2.Float4x4;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.IntBuffer;
 
-import static org.joml.Intersectionf.intersectRayPlane;
+import static org.joml2.Intersectionf.intersectRayPlane;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.ARBFragmentShader.*;
 import static org.lwjgl.opengl.ARBShaderObjects.*;
@@ -27,7 +29,7 @@ import static org.lwjgl.system.MemoryUtil.*;
  * @author Kai Burjack
  */
 public class ArcballCameraDemo {
-    private static final Vector3f zero = new Vector3f();
+    private static final Float3 zero = new Float3();
 
     private long window;
     private int width = 1200;
@@ -35,14 +37,14 @@ public class ArcballCameraDemo {
     private double mouseX, mouseY;
     private boolean dragging, viewing;
 
-    private Vector3f dragStartWorldPos = new Vector3f();
-    private Vector3f dragCamNormal = new Vector3f();
-    private Vector3f dragRayOrigin = new Vector3f();
-    private Vector3f dragRayDir = new Vector3f();
-    private Vector3f translation = new Vector3f();
-    private final Matrix4f pMat = new Matrix4f();
-    private final Matrix4x3f vMat = new Matrix4x3f();
-    private final Matrix4f vpMat = new Matrix4f();
+    private Float3 dragStartWorldPos = new Float3();
+    private Float3 dragCamNormal = new Float3();
+    private Float3 dragRayOrigin = new Float3();
+    private Float3 dragRayDir = new Float3();
+    private Float3 translation = new Float3();
+    private Float4x4 pMat = new Float4x4();
+    private Float3x4 vMat = new Float3x4();
+    private Float4x4 vpMat = new Float4x4();
     private float xAngle = 0.5f, yAngle = 0.3f, radius = 20;
 
     private int grid, cube;
@@ -103,11 +105,11 @@ public class ArcballCameraDemo {
                 glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
                 // draw cube
                 glUseProgramObjectARB(0);
-                glLoadMatrixf(updateMatrices(true).get(stack.mallocFloat(16)));
+                glLoadMatrixf(updateMatrices(true).storeCM(stack.mallocFloat(16)));
                 glCallList(cube);
                 // draw grid
                 glUseProgramObjectARB(gridProgram);
-                glUniformMatrix4fvARB(gridProgramMatLocation, false, updateMatrices(false).get(stack.mallocFloat(16)));
+                glUniformMatrix4fvARB(gridProgramMatLocation, false, updateMatrices(false).storeCM(stack.mallocFloat(16)));
                 glCallList(grid);
                 glfwSwapBuffers(window);
             }
@@ -208,12 +210,14 @@ public class ArcballCameraDemo {
         glEndList();
     }
 
-    private Matrix4f updateMatrices(boolean cube) {
-        pMat.setPerspective((float) Math.toRadians(60), (float) width / height, 0.1f, 1000.0f);
-        return pMat.mul(vMat.translation(0, 0, -radius)
-                            .rotateX(xAngle)
-                            .rotateY(yAngle)
-                            .translate(cube ? zero : translation), vpMat);
+    private Float4x4 updateMatrices(boolean cube) {
+        pMat = Float4x4.makePerspective((float) Math.toRadians(60), (float) width / height, 0.1f, 1000.0f);
+        vMat = Float3x4.makeTranslation(0, 0, -radius)
+                       .rotateX(xAngle)
+                       .rotateY(yAngle)
+                       .translate(cube ? zero : translation);
+        vpMat = pMat.mul(vMat);
+        return vpMat;
     }
 
     private void readFramebufferSizeForHiDPI() {
@@ -249,17 +253,21 @@ public class ArcballCameraDemo {
     private void dragBegin() {
         dragging = true;
         // find "picked" point on the grid
-        vpMat.unprojectRay((float) mouseX, (float) (height - mouseY), new int[] {0, 0, width, height}, dragRayOrigin, dragRayDir);
-        float t = intersectRayPlane(dragRayOrigin, dragRayDir, new Vector3f(), new Vector3f(0, dragRayOrigin.y > 0 ? 1 : -1, 0), 1E-5f);
-        dragStartWorldPos.set(dragRayDir).mul(t).add(dragRayOrigin);
-        vMat.positiveZ(dragCamNormal);
+        Float4x4.UnprojectRayResult ray = vpMat.unprojectRay(new Float2((float) mouseX, (float) (height - mouseY)), new Float4(0, 0, width, height));
+        dragRayOrigin = ray.rayOrigin();
+        dragRayDir = ray.rayDir();
+        float t = intersectRayPlane(dragRayOrigin, dragRayDir, new Float3(), new Float3(0, dragRayOrigin.y() > 0 ? 1 : -1, 0), 1E-5f);
+        dragStartWorldPos = dragRayDir.mul(t).add(dragRayOrigin);
+        dragCamNormal = vMat.invPositiveZ();
     }
     private void drag(double xpos, double ypos) {
         // find new position of the picked point
-        vpMat.unprojectRay((float) xpos, height - (float) ypos, new int[] {0, 0, width, height}, dragRayOrigin, dragRayDir);
+        Float4x4.UnprojectRayResult ray = vpMat.unprojectRay(new Float2((float) xpos, height - (float) ypos), new Float4(0, 0, width, height));
+        dragRayOrigin = ray.rayOrigin();
+        dragRayDir = ray.rayDir();
         float t = intersectRayPlane(dragRayOrigin, dragRayDir, dragStartWorldPos, dragCamNormal, 1E-5f);
-        Vector3f dragWorldPosition = new Vector3f(dragRayDir).mul(t).add(dragRayOrigin);
-        translation.add(dragWorldPosition.sub(dragStartWorldPos));
+        Float3 dragWorldPosition = dragRayDir.mul(t).add(dragRayOrigin);
+        translation = translation.add(dragWorldPosition.sub(dragStartWorldPos));
     }
     private void dragEnd() {
         dragging = false;

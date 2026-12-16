@@ -15,9 +15,9 @@ import java.nio.*;
 import java.util.*;
 import java.util.zip.ZipInputStream;
 
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float4x4;
+import org.joml2.Float3x4;
+import org.joml2.Float3;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.*;
@@ -110,8 +110,8 @@ public class Tutorial6_2 {
      * shader expects it.
      */
     static class GPUNode {
-        Vector3f min; int left;
-        Vector3f max; int right;
+        Float3 min; int left;
+        Float3 max; int right;
         int parent, firstTri, numTris;
     }
 
@@ -250,13 +250,12 @@ public class Tutorial6_2 {
 
     private Model model;
     private boolean[] keydown = new boolean[GLFW.GLFW_KEY_LAST + 1];
-    private Matrix4f projMatrix = new Matrix4f();
-    private Matrix4x3f viewMatrix = new Matrix4x3f();
-    private Matrix4f invViewProjMatrix = new Matrix4f();
-    private Vector3f tmpVector = new Vector3f();
-    private Vector3f cameraPosition = new Vector3f(0.0f, 2.2f, 3.0f);
-    private Vector3f cameraLookAt = new Vector3f(0.0f, 0.5f, 0.0f);
-    private Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    private Float4x4 projMatrix = new Float4x4();
+    private Float3x4 viewMatrix = new Float3x4();
+    private Float4x4 invViewProjMatrix = new Float4x4();
+    private Float3 cameraPosition = new Float3(0.0f, 2.2f, 3.0f);
+    private Float3 cameraLookAt = new Float3(0.0f, 0.5f, 0.0f);
+    private Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
 
     /*
      * All the GLFW callbacks we use to detect certain events, such as keyboard and
@@ -343,8 +342,8 @@ public class Tutorial6_2 {
                 if (mouseDown) {
                     float deltaX = (float) x - Tutorial6_2.this.mouseX;
                     float deltaY = (float) y - Tutorial6_2.this.mouseY;
-                    Tutorial6_2.this.viewMatrix.rotateLocalY(deltaX * 0.01f);
-                    Tutorial6_2.this.viewMatrix.rotateLocalX(deltaY * 0.01f);
+                    Tutorial6_2.this.viewMatrix = Tutorial6_2.this.viewMatrix.preRotateY(deltaX * 0.01f);
+                    Tutorial6_2.this.viewMatrix = Tutorial6_2.this.viewMatrix.preRotateX(deltaY * 0.01f);
                 }
                 Tutorial6_2.this.mouseX = (float) x;
                 Tutorial6_2.this.mouseY = (float) y;
@@ -382,7 +381,7 @@ public class Tutorial6_2 {
         GL.createCapabilities();
         debugProc = GLUtil.setupDebugMessageCallback();
 
-        viewMatrix.setLookAt(cameraPosition, cameraLookAt, cameraUp);
+        viewMatrix = Float3x4.makeLookAt(cameraPosition, cameraLookAt, cameraUp);
 
         /* Load OBJ model */
         byte[] bytes = readSingleFileZip("org/lwjgl/demo/opengl/raytracing/tutorial6_2/scene.obj.zip");
@@ -607,8 +606,8 @@ public class Tutorial6_2 {
         for (Map.Entry<BVH, Integer> e : indexes.entrySet()) {
             BVH n = e.getKey();
             GPUNode gn = new GPUNode();
-            gn.min = new Vector3f(n.minX, n.minY, n.minZ);
-            gn.max = new Vector3f(n.maxX, n.maxY, n.maxZ);
+            gn.min = new Float3(n.minX, n.minY, n.minZ);
+            gn.max = new Float3(n.maxX, n.maxY, n.maxZ);
             if (n.parent != null)
                 gn.parent = indexes.get(n.parent).intValue();
             else
@@ -782,32 +781,32 @@ public class Tutorial6_2 {
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor = 3.0f;
         if (keydown[GLFW_KEY_W]) {
-            viewMatrix.translateLocal(0, 0, factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, factor * dt);
         }
         if (keydown[GLFW_KEY_S]) {
-            viewMatrix.translateLocal(0, 0, -factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, -factor * dt);
         }
         if (keydown[GLFW_KEY_A]) {
-            viewMatrix.translateLocal(factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(factor * dt, 0, 0);
         }
         if (keydown[GLFW_KEY_D]) {
-            viewMatrix.translateLocal(-factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(-factor * dt, 0, 0);
         }
         if (keydown[GLFW_KEY_Q]) {
-            viewMatrix.rotateLocalZ(-factor * dt);
+            viewMatrix = viewMatrix.preRotateZ(-factor * dt);
         }
         if (keydown[GLFW_KEY_E]) {
-            viewMatrix.rotateLocalZ(factor * dt);
+            viewMatrix = viewMatrix.preRotateZ(factor * dt);
         }
         if (keydown[GLFW_KEY_LEFT_CONTROL]) {
-            viewMatrix.translateLocal(0, factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, factor * dt, 0);
         }
         if (keydown[GLFW_KEY_SPACE]) {
-            viewMatrix.translateLocal(0, -factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, -factor * dt, 0);
         }
 
         /* Update matrices */
-        projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
+        projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
     }
 
     /**
@@ -835,22 +834,22 @@ public class Tutorial6_2 {
          * Invert the view-projection matrix to unproject NDC-space coordinates to
          * world-space vectors. See next few statements.
          */
-        projMatrix.invertPerspectiveView(viewMatrix, invViewProjMatrix);
+        invViewProjMatrix = projMatrix.invertPerspectiveView(viewMatrix);
         /*
          * Compute and set the view frustum corner rays in the shader for the shader to
          * compute the direction from the eye through a framebuffer's pixel center for a
          * given shader work item.
          */
-        viewMatrix.origin(cameraPosition);
-        glUniform3f(eyeUniform, cameraPosition.x, cameraPosition.y, cameraPosition.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray00Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, 1, 0)).sub(cameraPosition);
-        glUniform3f(ray01Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray10Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, 1, 0)).sub(cameraPosition);
-        glUniform3f(ray11Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
+        cameraPosition = viewMatrix.origin();
+        glUniform3f(eyeUniform, cameraPosition.x(), cameraPosition.y(), cameraPosition.z());
+        Float3 ray00 = invViewProjMatrix.transformProject(-1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray00Uniform, ray00.x(), ray00.y(), ray00.z());
+        Float3 ray01 = invViewProjMatrix.transformProject(-1, 1, 0).sub(cameraPosition);
+        glUniform3f(ray01Uniform, ray01.x(), ray01.y(), ray01.z());
+        Float3 ray10 = invViewProjMatrix.transformProject(1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray10Uniform, ray10.x(), ray10.y(), ray10.z());
+        Float3 ray11 = invViewProjMatrix.transformProject(1, 1, 0).sub(cameraPosition);
+        glUniform3f(ray11Uniform, ray11.x(), ray11.y(), ray11.z());
 
         /*
          * Bind level 0 of the path tracer framebuffer texture as writable and readable

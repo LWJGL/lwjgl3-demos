@@ -9,9 +9,9 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.util.BitSet;
 
-import org.joml.Matrix4f;
-import org.joml.PolygonsIntersection;
-import org.joml.Vector3f;
+import org.lwjgl.demo.util.PolygonsIntersection;
+import org.joml2.Float3;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWCursorPosCallback;
@@ -52,9 +52,9 @@ public class PolygonDrawer2 {
     boolean inside;
     int querymicroseconds = 0;
     int hitPolygonIndex = -1;
-    Matrix4f transformation = new Matrix4f();
-    Matrix4f transformationInv = new Matrix4f();
-    Vector3f p = new Vector3f();
+    Float4x4 transformation = new Float4x4();
+    Float4x4 transformationInv = new Float4x4();
+    Float3 p = new Float3();
     FloatBuffer matBuffer = BufferUtils.createFloatBuffer(16);
 
     void run() {
@@ -80,8 +80,8 @@ public class PolygonDrawer2 {
     void intersect() {
         if (pointIntersection != null) {
             long time1 = System.nanoTime();
-            transformationInv.transformPosition(p.set((float) x, (float) y, 0));
-            inside = pointIntersection.testPoint(p.x, p.y, hitPolygons);
+            p = transformationInv.transformPosition((float) x, (float) y, 0);
+            inside = pointIntersection.testPoint(p.x(), p.y(), hitPolygons);
             if (inside) {
                 hitPolygonIndex = hitPolygons.nextSetBit(0);
             }
@@ -140,10 +140,10 @@ public class PolygonDrawer2 {
             public void invoke(long window, double xpos, double ypos) {
                 x = xpos;
                 y = ypos;
-                transformationInv.transformPosition(p.set((float) x, (float) y, 0));
+                p = transformationInv.transformPosition((float) x, (float) y, 0);
                 if (down) {
-                    verticesXY[2 * num + 0] = p.x;
-                    verticesXY[2 * num + 1] = p.y;
+                    verticesXY[2 * num + 0] = p.x();
+                    verticesXY[2 * num + 1] = p.y();
                     num++;
                     updateStats();
                 }
@@ -258,13 +258,12 @@ public class PolygonDrawer2 {
             glLoadIdentity();
             glOrtho(0, width, height, 0, -1, 1);
             glMatrixMode(GL_MODELVIEW);
-            transformation
-                .identity()
+            transformation = Float4x4.makeIdentity()
                 .translate(width/2, height/2, 0)
                 .rotateZ(angle += dt * 0.2f)
-                .translate(-width/2, -height/2, 0)
-                .invert(transformationInv);
-            glLoadMatrixf(transformation.get(matBuffer));
+                .translate(-width/2, -height/2, 0);
+            transformationInv = transformation.invert();
+            glLoadMatrixf(transformation.storeCM(matBuffer));
 
             intersect();
             renderPolygon();

@@ -10,7 +10,7 @@ import static org.lwjgl.demo.util.ChunkIteratorVisitor.*;
 import java.util.BitSet;
 import java.util.PriorityQueue;
 
-import org.joml.*;
+import org.joml2.*;
 
 /**
  * Iterates over chunk indices in front-to-back ordering.
@@ -19,10 +19,9 @@ import org.joml.*;
  */
 public class ChunkIterator {
     private final int w, h, d;
-    private final FrustumIntersection fi = new FrustumIntersection();
+    private final Frustum fi = new Frustum();
     private final BitSet visited;
     private final PriorityQueue<Chunk> queue = new PriorityQueue<>(1024);
-    private final Matrix4f vp = new Matrix4f();
     private float ox, oy, oz;
 
     private class Chunk implements Comparable<Chunk> {
@@ -74,7 +73,7 @@ public class ChunkIterator {
     }
 
     public boolean visible(int x, int y, int z) {
-        return fi.testAab(x, y, z, x + 1, y + 1, z + 1);
+        return fi.testAabb(x, y, z, x + 1, y + 1, z + 1);
     }
 
     /**
@@ -84,12 +83,12 @@ public class ChunkIterator {
      * @param consumer consumes chunk indices; iteration continues as long as it
      *                 returns <code>true</code>
      */
-    public void iterateFrontToBack(Vector3f rp, Quaternionf view, Matrix4f proj, ChunkIteratorVisitor consumer) {
-        ox = min(max(rp.x, 0.0f), w) - 0.5f;
-        oy = min(max(rp.y, 0.0f), h) - 0.5f;
-        oz = min(max(rp.z, 0.0f), d) - 0.5f;
-        Vector3f forward = view.positiveZ(new Vector3f()).negate();
-        fi.set(vp.set(proj).rotate(view).translate(-rp.x, -rp.y, -rp.z));
+    public void iterateFrontToBack(Float3 rp, FloatQuat view, Float4x4 proj, ChunkIteratorVisitor consumer) {
+        ox = min(max(rp.x(), 0.0f), w) - 0.5f;
+        oy = min(max(rp.y(), 0.0f), h) - 0.5f;
+        oz = min(max(rp.z(), 0.0f), d) - 0.5f;
+        Float3 forward = view.invPositiveZ().negate();
+        fi.set(proj.rotateQuat(view).translate(-rp.x(), -rp.y(), -rp.z()));
         add((int) ox, (int) oy, (int) oz);
         double minD = Double.NaN;
         loop: while (!queue.isEmpty()) {
@@ -102,17 +101,17 @@ public class ChunkIterator {
             case ABORT: break loop;
             case CANCEL: continue;
             }
-            if (c.x < w - 1 && forward.x >= 0 && !has(c.x + 1, c.y, c.z) && visible(c.x + 1, c.y, c.z))
+            if (c.x < w - 1 && forward.x() >= 0 && !has(c.x + 1, c.y, c.z) && visible(c.x + 1, c.y, c.z))
                 add(c.x + 1, c.y, c.z);
-            if (c.x > 0 && forward.x <= 0 && !has(c.x - 1, c.y, c.z) && visible(c.x - 1, c.y, c.z))
+            if (c.x > 0 && forward.x() <= 0 && !has(c.x - 1, c.y, c.z) && visible(c.x - 1, c.y, c.z))
                 add(c.x - 1, c.y, c.z);
-            if (c.y < h - 1 && forward.y >= 0 && !has(c.x, c.y + 1, c.z) && visible(c.x, c.y + 1, c.z))
+            if (c.y < h - 1 && forward.y() >= 0 && !has(c.x, c.y + 1, c.z) && visible(c.x, c.y + 1, c.z))
                 add(c.x, c.y + 1, c.z);
-            if (c.y > 0 && forward.y <= 0 && !has(c.x, c.y - 1, c.z) && visible(c.x, c.y - 1, c.z))
+            if (c.y > 0 && forward.y() <= 0 && !has(c.x, c.y - 1, c.z) && visible(c.x, c.y - 1, c.z))
                 add(c.x, c.y - 1, c.z);
-            if (c.z < d - 1 && forward.z >= 0 && !has(c.x, c.y, c.z + 1) && visible(c.x, c.y, c.z + 1))
+            if (c.z < d - 1 && forward.z() >= 0 && !has(c.x, c.y, c.z + 1) && visible(c.x, c.y, c.z + 1))
                 add(c.x, c.y, c.z + 1);
-            if (c.z > 0 && forward.z <= 0 && !has(c.x, c.y, c.z - 1) && visible(c.x, c.y, c.z - 1))
+            if (c.z > 0 && forward.z() <= 0 && !has(c.x, c.y, c.z - 1) && visible(c.x, c.y, c.z - 1))
                 add(c.x, c.y, c.z - 1);
         }
         queue.clear();

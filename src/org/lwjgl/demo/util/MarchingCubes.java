@@ -6,7 +6,7 @@ package org.lwjgl.demo.util;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.joml.Vector3i;
+import org.joml2.Int3;
 
 /**
  * Custom marching cubes algorithm that generates vertices on an integer lattice
@@ -76,8 +76,8 @@ public class MarchingCubes {
 
     private static final byte[] CS = { 0x1, 0x6, 0x9, 0x4, 0x21, 0x26, 0x29, 0x24, 0x10, 0x12, 0x1a, 0x18 };
 
-    public static List<Vector3i> march(byte[] ds, byte iso, int dx, int dy, int dz) {
-        List<Vector3i> vts = new ArrayList<>();
+    public static List<Int3> march(byte[] ds, byte iso, int dx, int dy, int dz) {
+        List<Int3> vts = new ArrayList<>();
         int vl[] = new int[12 * 3];
         for (int z = 0; z < dz - 1; z++) {
             for (int y = 0; y < dy - 1; y++) {
@@ -94,12 +94,12 @@ public class MarchingCubes {
         return vts;
     }
 
-    private static void addVertices(List<Vector3i> vts, int[] vl, long c) {
+    private static void addVertices(List<Int3> vts, int[] vl, long c) {
         while (c != 0L) {
             int i1 = (int) (c & 0xF) - 1, i2 = (int) (c >>> 4 & 0xF) - 1, i3 = (int) (c >>> 8 & 0xF) - 1;
-            vts.add(new Vector3i(vl[3 * i3], vl[3 * i3 + 1], vl[3 * i3 + 2]));
-            vts.add(new Vector3i(vl[3 * i2], vl[3 * i2 + 1], vl[3 * i2 + 2]));
-            vts.add(new Vector3i(vl[3 * i1], vl[3 * i1 + 1], vl[3 * i1 + 2]));
+            vts.add(new Int3(vl[3 * i3], vl[3 * i3 + 1], vl[3 * i3 + 2]));
+            vts.add(new Int3(vl[3 * i2], vl[3 * i2 + 1], vl[3 * i2 + 2]));
+            vts.add(new Int3(vl[3 * i1], vl[3 * i1 + 1], vl[3 * i1 + 2]));
             c >>>= 12;
         }
     }

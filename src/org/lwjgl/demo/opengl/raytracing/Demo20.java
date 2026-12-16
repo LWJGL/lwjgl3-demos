@@ -17,9 +17,9 @@ import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.demo.opengl.util.DemoUtils;
 import org.lwjgl.glfw.GLFWCursorPosCallback;
@@ -50,7 +50,7 @@ public class Demo20 {
     /**
      * The boxes for ray tracing.
      */
-    private static Vector3f[] boxes = Scene.boxes;
+    private static Float3[] boxes = Scene.boxes;
 
     private long window;
     private int width = 300;
@@ -89,13 +89,12 @@ public class Demo20 {
     private int frameNumber;
     private int bounceCount = 1;
 
-    private Matrix4f projMatrix = new Matrix4f();
-    private Matrix4x3f viewMatrix = new Matrix4x3f();
-    private Matrix4f invViewProjMatrix = new Matrix4f();
-    private Vector3f tmpVector = new Vector3f();
-    private Vector3f cameraPosition = new Vector3f();
-    private Vector3f cameraLookAt = new Vector3f(0.0f, 0.5f, 0.0f);
-    private Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    private Float4x4 projMatrix = new Float4x4();
+    private Float3x4 viewMatrix = new Float3x4();
+    private Float4x4 invViewProjMatrix = new Float4x4();
+    private Float3 cameraPosition = new Float3();
+    private Float3 cameraLookAt = new Float3(0.0f, 0.5f, 0.0f);
+    private Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
 
     GLFWErrorCallback errCallback;
     GLFWKeyCallback keyCallback;
@@ -353,10 +352,10 @@ public class Demo20 {
         ByteBuffer bb = BufferUtils.createByteBuffer(4 * 4 * Demo20.boxes.length);
         FloatBuffer fb = bb.asFloatBuffer();
         for (int i = 0; i < Demo20.boxes.length; i += 2) {
-            Vector3f min = Demo20.boxes[i];
-            Vector3f max = Demo20.boxes[i + 1];
-            fb.put(min.x).put(min.y).put(min.z).put(0.0f);
-            fb.put(max.x).put(max.y).put(max.z).put(0.0f);
+            Float3 min = Demo20.boxes[i];
+            Float3 max = Demo20.boxes[i + 1];
+            fb.put(min.x()).put(min.y()).put(min.z()).put(0.0f);
+            fb.put(max.x()).put(max.y()).put(max.z()).put(0.0f);
         }
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F_ARB, Demo20.boxes.length, 1, 0, GL_RGBA, GL_FLOAT, bb);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -419,15 +418,15 @@ public class Demo20 {
         }
 
         /* Rotate camera about Y axis. */
-        cameraPosition.set((float) sin(-currRotationAboutY) * 3.0f, 2.0f, (float) cos(-currRotationAboutY) * 3.0f);
-        viewMatrix.setLookAt(cameraPosition, cameraLookAt, cameraUp);
+        cameraPosition = new Float3((float) sin(-currRotationAboutY) * 3.0f, 2.0f, (float) cos(-currRotationAboutY) * 3.0f);
+        viewMatrix = Float3x4.makeLookAt(cameraPosition, cameraLookAt, cameraUp);
 
         if (resetFramebuffer) {
-            projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 1f, 2f);
+            projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 1f, 2f);
             resizeFramebufferTexture();
             resetFramebuffer = false;
         }
-        projMatrix.invertPerspectiveView(viewMatrix, invViewProjMatrix);
+        invViewProjMatrix = projMatrix.invertPerspectiveView(viewMatrix);
 
         long thisTime = System.nanoTime();
         float elapsedSeconds = (thisTime - firstTime) / 1E9f;
@@ -443,15 +442,15 @@ public class Demo20 {
         glUniform1i(bounceCountUniform, bounceCount);
 
         /* Set viewing frustum corner rays in shader */
-        glUniform3f(eyeUniform, cameraPosition.x, cameraPosition.y, cameraPosition.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray00Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1,  1, 0)).sub(cameraPosition);
-        glUniform3f(ray01Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set( 1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray10Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set( 1,  1, 0)).sub(cameraPosition);
-        glUniform3f(ray11Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
+        glUniform3f(eyeUniform, cameraPosition.x(), cameraPosition.y(), cameraPosition.z());
+        Float3 ray = invViewProjMatrix.transformProject(-1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray00Uniform, ray.x(), ray.y(), ray.z());
+        ray = invViewProjMatrix.transformProject(-1,  1, 0).sub(cameraPosition);
+        glUniform3f(ray01Uniform, ray.x(), ray.y(), ray.z());
+        ray = invViewProjMatrix.transformProject( 1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray10Uniform, ray.x(), ray.y(), ray.z());
+        ray = invViewProjMatrix.transformProject( 1,  1, 0).sub(cameraPosition);
+        glUniform3f(ray11Uniform, ray.x(), ray.y(), ray.z());
 
         glUniform1f(widthUniform, width);
         glUniform1f(heightUniform, height);

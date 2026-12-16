@@ -9,9 +9,9 @@ import org.lwjgl.assimp.*;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
-import org.joml.sampling.*;
+import org.joml2.Float4x4;
+import org.joml2.Float3;
+import org.lwjgl.demo.util.Convolution;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -58,8 +58,8 @@ import static org.lwjgl.system.MemoryUtil.*;
 public class Tutorial8 {
 
     private static class Box {
-        Vector3f min;
-        Vector3f max;
+        Float3 min;
+        Float3 max;
     }
 
     /**
@@ -217,13 +217,13 @@ public class Tutorial8 {
     /**
      * The projection matrix.
      */
-    private final Matrix4f projMatrix = new Matrix4f();
+    private Float4x4 projMatrix = new Float4x4();
     /**
      * The view matrices of the current and previous frame.
      */
-    private final Matrix4f[] viewMatrix = { new Matrix4f(), new Matrix4f() };
+    private final Float4x4[] viewMatrix = { new Float4x4(), new Float4x4() };
     /**
-     * {@link FloatBuffer} to store a {@link Matrix4f} for upload as a shader
+     * {@link FloatBuffer} to store a {@link Float4x4} for upload as a shader
      * uniform.
      */
     private final FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
@@ -233,17 +233,13 @@ public class Tutorial8 {
      */
     private int curr = 0, prev = 1;
     /**
-     * Vector for temporary calculations.
-     */
-    private final Vector3f tmpVector3f = new Vector3f();
-    /**
      * Height of the eye of the player.
      */
     private static final float EYE_HEIGHT = 1.0f;
     /**
      * The current camera position.
      */
-    private final Vector3f cameraPosition = new Vector3f(-5.0f, EYE_HEIGHT,
+    private Float3 cameraPosition = new Float3(-5.0f, EYE_HEIGHT,
             3.0f);
     /**
      * Rotation angles of the camera.
@@ -369,12 +365,12 @@ public class Tutorial8 {
             windowHeight = framebufferSize.get(1);
         }
         /* Setup initial camera settings */
-        projMatrix.setPerspective((float) Math.toRadians(60.0f),
+        projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f),
                 (float) windowWidth / windowHeight, MIN_Z, MAX_Z);
         for (int i = 0; i < 2; i++) {
-            viewMatrix[i].setLookAt(cameraPosition,
-                    new Vector3f(0.0f, EYE_HEIGHT, 0.0f),
-                    new Vector3f(0.0f, 1.0f, 0.0f));
+            viewMatrix[i] = Float4x4.makeLookAt(cameraPosition,
+                    new Float3(0.0f, EYE_HEIGHT, 0.0f),
+                    new Float3(0.0f, 1.0f, 0.0f));
         }
         /* Initialize resources */
         caps = GL.createCapabilities();
@@ -421,15 +417,15 @@ public class Tutorial8 {
             AIMesh mesh = AIMesh.create(meshesBuffer.get(i));
             int verticesCount = mesh.mNumVertices();
             AIVector3D.Buffer vertices = mesh.mVertices();
-            Vector3f min = new Vector3f(Float.MAX_VALUE, Float.MAX_VALUE,
+            Float3 min = new Float3(Float.MAX_VALUE, Float.MAX_VALUE,
                     Float.MAX_VALUE);
-            Vector3f max = new Vector3f(-Float.MAX_VALUE, -Float.MAX_VALUE,
+            Float3 max = new Float3(-Float.MAX_VALUE, -Float.MAX_VALUE,
                     -Float.MAX_VALUE);
             for (int v = 0; v < verticesCount; v++) {
                 AIVector3D vec = vertices.get(v);
-                Vector3f v3 = new Vector3f(vec.x(), vec.y(), vec.z());
-                min.min(v3);
-                max.max(v3);
+                Float3 v3 = new Float3(vec.x(), vec.y(), vec.z());
+                min = min.min(v3);
+                max = max.max(v3);
             }
             Box box = new Box();
             box.min = min;
@@ -514,9 +510,9 @@ public class Tutorial8 {
                 .createByteBuffer(4 * (4 + 4) * boxes.size());
         for (int i = 0; i < boxes.size(); i++) {
             Box box = boxes.get(i);
-            bb.putFloat(box.min.x).putFloat(box.min.y).putFloat(box.min.z)
+            bb.putFloat(box.min.x()).putFloat(box.min.y()).putFloat(box.min.z())
                     .putFloat(0.0f);
-            bb.putFloat(box.max.x).putFloat(box.max.y).putFloat(box.max.z)
+            bb.putFloat(box.max.x()).putFloat(box.max.y()).putFloat(box.max.z())
                     .putFloat(0.0f);
         }
         bb.flip();
@@ -758,7 +754,7 @@ public class Tutorial8 {
     private void update(float dt) {
         if (rebuildFramebuffer) {
             resizeFramebuffer();
-            projMatrix.setPerspective((float) Math.toRadians(60.0f),
+            projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f),
                     (float) windowWidth / windowHeight, MIN_Z, MAX_Z);
             rebuildFramebuffer = false;
         }
@@ -766,24 +762,24 @@ public class Tutorial8 {
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor = 3.0f;
         if (keydown[GLFW_KEY_W]) {
-            cameraPosition.sub(
-                    viewMatrix[curr].positiveZ(tmpVector3f).mul(dt * factor));
+            cameraPosition = cameraPosition.sub(
+                    viewMatrix[curr].invPositiveZ().mul(dt * factor));
         }
         if (keydown[GLFW_KEY_S]) {
-            cameraPosition.add(
-                    viewMatrix[curr].positiveZ(tmpVector3f).mul(dt * factor));
+            cameraPosition = cameraPosition.add(
+                    viewMatrix[curr].invPositiveZ().mul(dt * factor));
         }
         if (keydown[GLFW_KEY_A]) {
-            cameraPosition.sub(
-                    viewMatrix[curr].positiveX(tmpVector3f).mul(dt * factor));
+            cameraPosition = cameraPosition.sub(
+                    viewMatrix[curr].invPositiveX().mul(dt * factor));
         }
         if (keydown[GLFW_KEY_D]) {
-            cameraPosition.add(
-                    viewMatrix[curr].positiveX(tmpVector3f).mul(dt * factor));
+            cameraPosition = cameraPosition.add(
+                    viewMatrix[curr].invPositiveX().mul(dt * factor));
         }
-        cameraPosition.y = EYE_HEIGHT;
-        viewMatrix[curr].rotationX(alpha).rotateY(beta).translate(
-                -cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
+        cameraPosition = cameraPosition.withY(EYE_HEIGHT);
+        viewMatrix[curr] = Float4x4.makeRotationX(alpha).rotateY(beta).translate(
+                -cameraPosition.x(), -cameraPosition.y(), -cameraPosition.z());
     }
 
     /**
@@ -818,9 +814,9 @@ public class Tutorial8 {
         glColorMask(false, false, false, false);
         glUseProgram(rasterDepthProgram);
         glUniformMatrix4fv(depthViewMatrixUniform, false,
-                viewMatrix[curr].get(matrixBuffer));
+                viewMatrix[curr].storeCM(matrixBuffer));
         glUniformMatrix4fv(depthProjMatrixUniform, false,
-                projMatrix.get(matrixBuffer));
+                projMatrix.storeCM(matrixBuffer));
         glViewport(0, 0, windowWidth / fbSizeScale, windowHeight / fbSizeScale);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glDrawBuffer(GL_NONE);
@@ -842,14 +838,14 @@ public class Tutorial8 {
         glDepthFunc(GL_LEQUAL);
         glColorMask(true, true, true, true);
         glUseProgram(rasterAndTraceProgram);
-        glUniform3f(cameraPositionUniform, cameraPosition.x, cameraPosition.y,
-                cameraPosition.z);
+        glUniform3f(cameraPositionUniform, cameraPosition.x(), cameraPosition.y(),
+                cameraPosition.z());
         glUniformMatrix4fv(viewMatrixUniform, false,
-                viewMatrix[curr].get(matrixBuffer));
+                viewMatrix[curr].storeCM(matrixBuffer));
         glUniformMatrix4fv(viewMatrixUniform + 1, false,
-                viewMatrix[prev].get(matrixBuffer));
+                viewMatrix[prev].storeCM(matrixBuffer));
         glUniformMatrix4fv(projectionMatrixUniform, false,
-                projMatrix.get(matrixBuffer));
+                projMatrix.storeCM(matrixBuffer));
         glBindSampler(0, linearSampler);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, colorTextures[prev]);
@@ -923,7 +919,7 @@ public class Tutorial8 {
      * Swap between current and previous matrices and render target indices.
      */
     private void swapFrames() {
-        viewMatrix[prev].set(viewMatrix[curr]);
+        viewMatrix[prev] = viewMatrix[curr];
         curr = 1 - curr;
         prev = 1 - prev;
     }

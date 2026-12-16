@@ -4,7 +4,8 @@
  */
 package org.lwjgl.demo.vulkan;
 
-import org.joml.Matrix4f;
+import org.joml2.DepthRange;
+import org.joml2.Float4x4;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.glfw.GLFWFramebufferSizeCallback;
 import org.lwjgl.glfw.GLFWKeyCallback;
@@ -55,19 +56,19 @@ public class InstancedSpheresDemo {
 
     private static final int SPHERE_COUNT = 512;
     private static final float SPHERE_SPACING = 20.0f;
-    private static final Matrix4f[] spheres;
+    private static final Float4x4[] spheres;
     static {
-        spheres = new Matrix4f[SPHERE_COUNT];
+        spheres = new Float4x4[SPHERE_COUNT];
         Random rnd = new Random();
         for (int i = 0; i < spheres.length; i++) {
             float theta = 2.0f * (float) Math.PI * rnd.nextFloat() - (float)Math.PI;
             float z = (2.0f * rnd.nextFloat() - 1.0f);
             float x = (float) Math.sqrt(1.0f - z * z) * (float) Math.cos(theta) * SPHERE_SPACING;
             float y = (float) Math.sqrt(1.0f - z * z) * (float) Math.sin(theta) * SPHERE_SPACING;
-            spheres[i] = new Matrix4f().translate(x, y, z * SPHERE_SPACING).scale(0.5f);
+            spheres[i] = Float4x4.makeTranslation(x, y, z * SPHERE_SPACING).scale(0.5f);
         }
     }
-    private static final Matrix4f viewProj = new Matrix4f();
+    private static Float4x4 viewProj;
 
     /**
      * Create a Vulkan instance using LWJGL 3.
@@ -1205,9 +1206,8 @@ public class InstancedSpheresDemo {
     }
 
     private static void updateUbo(VkDevice device, UboDescriptor ubo, float angle) {
-        viewProj.identity()
-                .scale(1, -1, 1) // <- correcting viewport transformation (what Direct3D does, too)
-                .perspective((float) Math.toRadians(45.0f), (float) width / height, 0.1f, 50.0f, true)
+        viewProj = Float4x4.makeScaling(1, -1, 1) // <- correcting viewport transformation (what Direct3D does, too)
+                .perspective((float) Math.toRadians(45.0f), (float) width / height, 0.1f, 50.0f, DepthRange.ZERO_TO_ONE)
                 .translate(0, 0, -30)
                 .rotateY(angle);
         PointerBuffer pData = memAllocPointer(1);
@@ -1218,9 +1218,9 @@ public class InstancedSpheresDemo {
             throw new AssertionError("Failed to map UBO memory: " + translateVulkanResult(err));
         }
         ByteBuffer matrixBuffer = memByteBuffer(data, (int) ubo.range);
-        viewProj.get(matrixBuffer);
+        viewProj.storeCM(matrixBuffer);
         for (int i = 0; i < spheres.length; i++) {
-            spheres[i].get(16*4*(i+1), matrixBuffer);
+            spheres[i].storeCMAbsolute(16*4*(i+1), matrixBuffer);
         }
         vkUnmapMemory(device, ubo.memory);
     }

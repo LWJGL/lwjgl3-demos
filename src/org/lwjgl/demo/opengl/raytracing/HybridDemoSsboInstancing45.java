@@ -10,9 +10,9 @@ import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -38,7 +38,7 @@ public class HybridDemoSsboInstancing45 {
     /**
      * The boxes for both rasterization and ray tracing.
      */
-    private static Vector3f[] boxes = Scene.boxes;
+    private static Float3[] boxes = Scene.boxes;
 
     private long window;
     private int width = 1024;
@@ -87,11 +87,11 @@ public class HybridDemoSsboInstancing45 {
     private int frameNumber;
     private int bounceCount = 1;
 
-    private Matrix4f projMatrix = new Matrix4f();
-    private Matrix4x3f viewMatrix = new Matrix4x3f();
-    private Vector3f cameraPosition = new Vector3f();
-    private Vector3f cameraLookAt = new Vector3f(0.0f, 0.5f, 0.0f);
-    private Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    private Float4x4 projMatrix = new Float4x4();
+    private Float3x4 viewMatrix = new Float3x4();
+    private Float3 cameraPosition = new Float3();
+    private Float3 cameraLookAt = new Float3(0.0f, 0.5f, 0.0f);
+    private Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
 
     GLFWErrorCallback errCallback;
     GLFWKeyCallback keyCallback;
@@ -271,8 +271,8 @@ public class HybridDemoSsboInstancing45 {
                 * boxes.length / 2);
         FloatBuffer fv = ssboData.asFloatBuffer();
         for (int i = 0; i < boxes.length; i += 2) {
-            Vector3f min = boxes[i];
-            Vector3f max = boxes[i + 1];
+            Float3 min = boxes[i];
+            Float3 max = boxes[i + 1];
             /*
              * NOTE: We need to write vec4 here, because SSBOs have specific
              * alignment requirements for struct members (vec3 is always treated
@@ -281,8 +281,8 @@ public class HybridDemoSsboInstancing45 {
              * See:
              * "https://www.safaribooksonline.com/library/view/opengl-programming-guide/9780132748445/app09lev1sec3.html"
              */
-            fv.put(min.x).put(min.y).put(min.z).put(0.0f);
-            fv.put(max.x).put(max.y).put(max.z).put(0.0f);
+            fv.put(min.x()).put(min.y()).put(min.z()).put(0.0f);
+            fv.put(max.x()).put(max.y()).put(max.z()).put(0.0f);
         }
         glNamedBufferData(this.ssbo, ssboData, GL_STATIC_DRAW);
     }
@@ -313,12 +313,12 @@ public class HybridDemoSsboInstancing45 {
         bb = BufferUtils.createByteBuffer(4 * (3 + 3) * boxes.length);
         fv = bb.asFloatBuffer();
         for (int i = 0; i < boxes.length; i += 2) {
-            Vector3f min = boxes[i];
-            Vector3f max = boxes[i + 1];
-            fv.put((max.x + min.x) / 2.0f).put((max.y + min.y) / 2.0f)
-                    .put((max.z + min.z) / 2.0f);
-            fv.put((max.x - min.x) / 2.0f).put((max.y - min.y) / 2.0f)
-                    .put((max.z - min.z) / 2.0f);
+            Float3 min = boxes[i];
+            Float3 max = boxes[i + 1];
+            fv.put((max.x() + min.x()) / 2.0f).put((max.y() + min.y()) / 2.0f)
+                    .put((max.z() + min.z()) / 2.0f);
+            fv.put((max.x() - min.x()) / 2.0f).put((max.y() - min.y()) / 2.0f)
+                    .put((max.z() - min.z()) / 2.0f);
         }
         glNamedBufferData(ivbo, bb, GL_STATIC_DRAW);
         glEnableVertexArrayAttrib(vao, 2);
@@ -567,23 +567,23 @@ public class HybridDemoSsboInstancing45 {
         }
 
         /* Rotate camera about Y axis. */
-        cameraPosition.set((float) sin(-currRotationAboutY) * 3.0f, 2.0f, (float) cos(-currRotationAboutY) * 3.0f);
-        viewMatrix.setLookAt(cameraPosition, cameraLookAt, cameraUp);
+        cameraPosition = new Float3((float) sin(-currRotationAboutY) * 3.0f, 2.0f, (float) cos(-currRotationAboutY) * 3.0f);
+        viewMatrix = Float3x4.makeLookAt(cameraPosition, cameraLookAt, cameraUp);
 
         if (resetFramebuffer) {
-            projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
+            projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 0.01f, 100.0f);
             resizeFramebufferTexture();
             resetFramebuffer = false;
         }
     }
 
-    private static void putMatrix(Matrix4x3f value, FloatBuffer fb) {
-        value.get4x4(fb);
+    private static void putMatrix(Float3x4 value, FloatBuffer fb) {
+        value.storeCM4x4(fb);
         fb.position(fb.position() + 16);
     }
 
-    private static void putMatrix(Matrix4f value, FloatBuffer fb) {
-        value.get(fb);
+    private static void putMatrix(Float4x4 value, FloatBuffer fb) {
+        value.storeCM(fb);
         fb.position(fb.position() + 16);
     }
 

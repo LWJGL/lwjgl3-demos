@@ -4,8 +4,8 @@
  */
 package org.lwjgl.demo.bgfx;
 
-import org.joml.Math;
-import org.joml.*;
+import org.joml2.*;
+import org.joml2.Math;
 import org.lwjgl.bgfx.*;
 import org.lwjgl.system.MemoryUtil;
 
@@ -38,11 +38,10 @@ public class Bump extends Demo {
     private short textureNormal;
     private boolean instancingSupported;
 
-    private Matrix4x3f view = new Matrix4x3f();
+    private Float3x4 view;
     private FloatBuffer viewBuf;
-    private Matrix4f proj = new Matrix4f();
+    private Float4x4 proj;
     private FloatBuffer projBuf;
-    private Matrix4x3f mtx = new Matrix4x3f();
     private FloatBuffer mtxBuf;
     private ByteBuffer uniformBuf;
 
@@ -198,24 +197,22 @@ public class Bump extends Demo {
         }
 
         for (int ii = 0; ii < _numVertices; ++ii) {
-            Vector3f tanu = new Vector3f(tangents[ii * 6], tangents[ii * 6 + 1], tangents[ii * 6 + 2]);
-            Vector3f tanv = new Vector3f(tangents[ii * 6 + 3], tangents[ii * 6 + 4], tangents[ii * 6 + 5]);
+            Float3 tanu = new Float3(tangents[ii * 6], tangents[ii * 6 + 1], tangents[ii * 6 + 2]);
+            Float3 tanv = new Float3(tangents[ii * 6 + 3], tangents[ii * 6 + 4], tangents[ii * 6 + 5]);
 
             bgfx_vertex_unpack(out, BGFX_ATTRIB_NORMAL, _layout, vertices, ii);
-            Vector3f normal = new Vector3f(out[0], out[1], out[2]);
+            Float3 normal = new Float3(out[0], out[1], out[2]);
             float ndt = normal.dot(tanu);
 
-            Vector3f nxt = new Vector3f();
-            normal.cross(tanu, nxt);
+            Float3 nxt = normal.cross(tanu);
 
-            Vector3f tmp = new Vector3f(tanu.x - normal.x * ndt, tanu.y - normal.y * ndt, tanu.z - normal.z * ndt);
+            Float3 tmp = new Float3(tanu.x() - normal.x() * ndt, tanu.y() - normal.y() * ndt, tanu.z() - normal.z() * ndt);
 
-            Vector3f tangent = new Vector3f();
-            tmp.normalize(tangent);
+            Float3 tangent = tmp.normalize();
 
-            out[0] = tangent.x;
-            out[1] = tangent.y;
-            out[2] = tangent.z;
+            out[0] = tangent.x();
+            out[1] = tangent.y();
+            out[2] = tangent.z();
             out[3] = nxt.dot(tanv) < 0.0f ? -1.0f : 1.0f;
             bgfx_vertex_pack(out, true, BGFX_ATTRIB_TANGENT, _layout, vertices, ii);
         }
@@ -278,12 +275,12 @@ public class Bump extends Demo {
         bgfx_dbg_text_printf(0, 2, 0x6f, "Description: Loading textures.");
         bgfx_dbg_text_printf(0, 3, 0x0f, String.format("Frame: % 7.3f[ms]", frameTime));
 
-        Vector3f eye = new Vector3f(0.0f, 0.0f, -7.0f);
+        Float3 eye = new Float3(0.0f, 0.0f, -7.0f);
 
-        BGFXDemoUtil.lookAt(new Vector3f(0.0f, 0.0f, 0.0f), eye, view);
-        BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f, proj);
+        view = BGFXDemoUtil.lookAt(new Float3(0.0f, 0.0f, 0.0f), eye);
+        proj = BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f);
 
-        bgfx_set_view_transform(0, view.get4x4(viewBuf), proj.get(projBuf));
+        bgfx_set_view_transform(0, view.storeCM4x4(viewBuf), proj.storeCM(projBuf));
 
         bgfx_set_view_rect(0, 0, 0, getWindowWidth(), getWindowHeight());
 
@@ -321,9 +318,9 @@ public class Bump extends Demo {
                 ByteBuffer data = idb.data();
 
                 for (int xx = 0; xx < 3; ++xx) {
-                    mtx.setRotationXYZ(time * 0.023f + xx * 0.21f, time * 0.03f + yy * 0.37f, 0.0f)
-                       .setTranslation(-3.0f + xx * 3.0f, -3.0f + yy * 3.0f, 0.0f)
-                       .get4x4(data);
+                    Float3x4.makeRotationXYZ(time * 0.023f + xx * 0.21f, time * 0.03f + yy * 0.37f, 0.0f)
+                       .withTranslation(-3.0f + xx * 3.0f, -3.0f + yy * 3.0f, 0.0f)
+                       .storeCM4x4(data);
                     data.position(data.position() + instanceStride);
                 }
 
@@ -354,9 +351,9 @@ public class Bump extends Demo {
                 for (int xx = 0; xx < 3; ++xx) {
                     // Set transform for draw call.
                     bgfx_encoder_set_transform(encoder, 
-                            mtx.setRotationXYZ(time * 0.023f + xx * 0.21f, time * 0.03f + yy * 0.37f, 0.0f)
-                               .setTranslation(-3.0f + xx * 3.0f, -3.0f + yy * 3.0f, 0.0f)
-                               .get4x4(mtxBuf));
+                            Float3x4.makeRotationXYZ(time * 0.023f + xx * 0.21f, time * 0.03f + yy * 0.37f, 0.0f)
+                               .withTranslation(-3.0f + xx * 3.0f, -3.0f + yy * 3.0f, 0.0f)
+                               .storeCM4x4(mtxBuf));
 
                     // Set vertex and index buffer.
                     bgfx_encoder_set_vertex_buffer(encoder, 0, vbh, 0, 24);

@@ -14,7 +14,7 @@ import java.io.IOException;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 
-import org.joml.Matrix4f;
+import org.joml2.Float4x4;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.glfw.GLFWFramebufferSizeCallback;
@@ -45,7 +45,7 @@ public class SilhouetteDemo {
 
     int viewProjMatrixUniform;
 
-    Matrix4f viewProjMatrix = new Matrix4f();
+    Float4x4 viewProjMatrix = new Float4x4();
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLCapabilities caps;
@@ -205,8 +205,8 @@ public class SilhouetteDemo {
         lastTime = thisTime;
         angle += diff;
 
-        viewProjMatrix
-            .setPerspective((float) Math.toRadians(30), (float) width / height, 0.01f, 50.0f)
+        viewProjMatrix = Float4x4
+            .makePerspective((float) Math.toRadians(30), (float) width / height, 0.01f, 50.0f)
             .lookAt(0.0f, 2.0f, 7.0f,
                     0.0f, 0.0f, 0.0f,
                     0.0f, 1.0f, 0.0f)
@@ -215,7 +215,7 @@ public class SilhouetteDemo {
 
     void render() {
         glUseProgram(this.program);
-        glUniformMatrix4fv(viewProjMatrixUniform, false, viewProjMatrix.get(matrixBuffer));
+        glUniformMatrix4fv(viewProjMatrixUniform, false, viewProjMatrix.storeCM(matrixBuffer));
         glDrawElements(GL_TRIANGLES_ADJACENCY_EXT, 6 * 2 * 6, GL_UNSIGNED_INT, 0L);
         glUseProgram(0);
     }

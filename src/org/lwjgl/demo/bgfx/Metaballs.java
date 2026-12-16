@@ -4,8 +4,8 @@
  */
 package org.lwjgl.demo.bgfx;
 
-import org.joml.Math;
-import org.joml.*;
+import org.joml2.*;
+import org.joml2.Math;
 import org.lwjgl.bgfx.*;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
@@ -14,8 +14,8 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 
-import static org.joml.Math.cos;
-import static org.joml.Math.sin;
+import static org.joml2.Math.cos;
+import static org.joml2.Math.sin;
 import static org.lwjgl.bgfx.BGFX.*;
 import static org.lwjgl.glfw.GLFW.glfwGetTimerFrequency;
 import static org.lwjgl.glfw.GLFW.glfwGetTimerValue;
@@ -31,17 +31,17 @@ public class Metaballs extends Demo {
     private static class Grid {
 
         float val;
-        Vector3f normal = new Vector3f();
+        Float3 normal = new Float3();
     }
 
     private BGFXVertexLayout layout;
     private short program;
 
-    private Matrix4x3f view = new Matrix4x3f();
+    private Float3x4 view;
     private FloatBuffer viewBuf;
-    private Matrix4f proj = new Matrix4f();
+    private Float4x4 proj;
     private FloatBuffer projBuf;
-    private Matrix4x3f model = new Matrix4x3f();
+    private Float3x4 model;
     private FloatBuffer modelBuf;
 
     private Grid[] grid = new Grid[DIMS * DIMS * DIMS];
@@ -396,7 +396,7 @@ public class Metaballs extends Demo {
     private static final float[] rgb = new float[6];
     private static final Grid[] gridTable = new Grid[8];
 
-    private static int triangulate(ByteBuffer _result, int _stride, float[] _rgb, Vector3f _xyz, Grid[] _val, float _iso) {
+    private static int triangulate(ByteBuffer _result, int _stride, float[] _rgb, Float3 _xyz, Grid[] _val, float _iso) {
         int cubeindex = 0;
         cubeindex |= (_val[0].val < _iso) ? 0x01 : 0;
         cubeindex |= (_val[1].val < _iso) ? 0x02 : 0;
@@ -420,11 +420,11 @@ public class Metaballs extends Demo {
                 float[] vertex = verts[ii];
                 float lerp = vertLerp(vertex, _iso, idx0, _val[idx0].val, idx1, _val[idx1].val);
 
-                Vector3f na = _val[idx0].normal;
-                Vector3f nb = _val[idx1].normal;
-                vertex[3] = na.x + lerp * (nb.x - na.x);
-                vertex[4] = na.y + lerp * (nb.y - na.y);
-                vertex[5] = na.z + lerp * (nb.z - na.z);
+                Float3 na = _val[idx0].normal;
+                Float3 nb = _val[idx1].normal;
+                vertex[3] = na.x() + lerp * (nb.x() - na.x());
+                vertex[4] = na.y() + lerp * (nb.y() - na.y());
+                vertex[5] = na.z() + lerp * (nb.z() - na.z());
             }
         }
 
@@ -437,9 +437,9 @@ public class Metaballs extends Demo {
         for (int ii = 0; indices[ii] != -1; ++ii) {
             float[] vertex = verts[indices[ii]];
 
-            _result.putFloat(_xyz.x + vertex[0]);
-            _result.putFloat(_xyz.y + vertex[1]);
-            _result.putFloat(_xyz.z + vertex[2]);
+            _result.putFloat(_xyz.x() + vertex[0]);
+            _result.putFloat(_xyz.y() + vertex[1]);
+            _result.putFloat(_xyz.z() + vertex[2]);
 
             _result.putFloat(vertex[3]);
             _result.putFloat(vertex[4]);
@@ -493,12 +493,12 @@ public class Metaballs extends Demo {
             bgfx_dbg_text_printf(0, 1, 0x4f, "bgfx/examples/02-metaball");
             bgfx_dbg_text_printf(0, 2, 0x6f, "Description: Rendering with transient buffers and embedding shaders.");
 
-            Vector3f eye = new Vector3f(0.0f, 0.0f, -50.0f);
+            Float3 eye = new Float3(0.0f, 0.0f, -50.0f);
 
-            BGFXDemoUtil.lookAt(new Vector3f(0.0f, 0.0f, 0.0f), eye, view);
-            BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f, proj);
+            view = BGFXDemoUtil.lookAt(new Float3(0.0f, 0.0f, 0.0f), eye);
+            proj = BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f);
 
-            bgfx_set_view_transform(0, view.get4x4(viewBuf), proj.get(projBuf));
+            bgfx_set_view_transform(0, view.storeCM4x4(viewBuf), proj.storeCM(projBuf));
 
             bgfx_set_view_rect(0, 0, 0, getWindowWidth(), getWindowHeight());
 
@@ -563,13 +563,13 @@ public class Metaballs extends Demo {
                         int xoffset = offset + xx;
 
                         Grid[] grid = this.grid;
-                        Vector3f normal = new Vector3f(
+                        Float3 normal = new Float3(
                                 grid[xoffset - 1].val - grid[xoffset + 1].val,
                                 grid[xoffset - ypitch].val - grid[xoffset + ypitch].val,
                                 grid[xoffset - zpitch].val - grid[xoffset + zpitch].val
                         );
 
-                        normal.normalize(grid[xoffset].normal);
+                        grid[xoffset].normal = normal.normalize();
                     }
                 }
             }
@@ -596,7 +596,7 @@ public class Metaballs extends Demo {
                         rgb[0] = xx * invdim;
                         rgb[3] = (xx + 1) * invdim;
 
-                        Vector3f pos = new Vector3f(
+                        Float3 pos = new Float3(
                                 -DIMS * 0.5f + xx,
                                 -DIMS * 0.5f + yy,
                                 -DIMS * 0.5f + zz
@@ -621,8 +621,8 @@ public class Metaballs extends Demo {
 
             profTriangulate = glfwGetTimerValue() - profTriangulate;
 
-            model
-                    .rotationXYZ(
+            model = Float3x4
+                    .makeRotationXYZ(
                             time * 0.67f,
                             time,
                             0.0f)
@@ -630,7 +630,7 @@ public class Metaballs extends Demo {
 
             long encoder = bgfx_encoder_begin(false);
 
-            bgfx_encoder_set_transform(encoder, model.get4x4(modelBuf));
+            bgfx_encoder_set_transform(encoder, model.storeCM4x4(modelBuf));
 
             // Set vertex and index buffer.
             bgfx_encoder_set_transient_vertex_buffer(encoder, 0, tvb, 0, numVertices);

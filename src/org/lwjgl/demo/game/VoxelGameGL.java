@@ -10,7 +10,7 @@ import static java.lang.Math.max;
 import static java.lang.Math.min;
 import static java.util.Collections.sort;
 import static java.util.Comparator.*;
-import static org.joml.SimplexNoise.noise;
+import static org.lwjgl.demo.util.SimplexNoise.noise;
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.ARBBufferStorage.*;
@@ -41,7 +41,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.demo.game.VoxelGameGL.GreedyMeshing.FaceConsumer;
 import org.lwjgl.demo.util.FirstFitFreeListAllocator;
@@ -755,16 +755,14 @@ public class VoxelGameGL {
     private long window;
     private int width;
     private int height;
-    private final Vector3f playerAcceleration = new Vector3f(0, -30.0f, 0);
-    private final Vector3f playerVelocity = new Vector3f();
-    private final Vector3d playerPosition = new Vector3d(0, 240, 0);
+    private final Float3 playerAcceleration = new Float3(0, -30.0f, 0);
+    private Float3 playerVelocity = new Float3();
+    private Double3 playerPosition = new Double3(0, 240, 0);
     private float angx, angy, dangx, dangy;
-    private final Matrix4f pMat = new Matrix4f();
-    private final Matrix4x3f vMat = new Matrix4x3f();
-    private final Matrix4f mvpMat = new Matrix4f();
-    private final Matrix4f imvpMat = new Matrix4f();
-    private final Matrix4f tmpMat = new Matrix4f();
-    private final Quaternionf tmpq = new Quaternionf();
+    private Float4x4 pMat = new Float4x4();
+    private Float3x4 vMat = new Float3x4();
+    private Float4x4 mvpMat = new Float4x4();
+    private Float4x4 imvpMat = new Float4x4();
     private final Material[] materials = new Material[512];
     private float nxX, nxY, nxZ, nxW, pxX, pxY, pxZ, pxW, nyX, nyY, nyZ, nyW, pyX, pyY, pyZ, pyW;
     private Callback debugProc;
@@ -804,14 +802,12 @@ public class VoxelGameGL {
 
     private final boolean[] keydown = new boolean[GLFW_KEY_LAST + 1];
     private double mouseX, mouseY;
-    private final Vector3f tmpv3f = new Vector3f();
-    private final Vector4f tmpv4f = new Vector4f();
     private boolean jumping;
 
     /**
      * All active chunks by their coordinates.
      */
-    private final Map<Vector2i, Chunk> chunkByCoordinate = new LinkedHashMap<>();
+    private final Map<Int2, Chunk> chunkByCoordinate = new LinkedHashMap<>();
 
     /**
      * All chunks unordered in a linear list.
@@ -828,10 +824,10 @@ public class VoxelGameGL {
      * <p>
      * This is used for querying for hit detection and for modifying voxels.
      */
-    private final Map<Vector2i, VoxelField> fieldCache = new LinkedHashMap<Vector2i, VoxelField>(MAX_CACHED_CHUNKS + 1, 0.75f, true) {
+    private final Map<Int2, VoxelField> fieldCache = new LinkedHashMap<Int2, VoxelField>(MAX_CACHED_CHUNKS + 1, 0.75f, true) {
         private static final long serialVersionUID = 1L;
 
-        public boolean removeEldestEntry(Map.Entry<Vector2i, VoxelField> eldest) {
+        public boolean removeEldestEntry(Map.Entry<Int2, VoxelField> eldest) {
             return size() > MAX_CACHED_CHUNKS;
         }
     };
@@ -890,8 +886,8 @@ public class VoxelGameGL {
     private int selectionProgramUbo;
     private long selectionProgramUboAddr;
     private static final int selectionProgramUboSize = 4 * 16;
-    private final Vector3i selectedVoxelPosition = new Vector3i();
-    private final Vector3i sideOffset = new Vector3i();
+    private Int3 selectedVoxelPosition = new Int3();
+    private Int3 sideOffset = new Int3();
     private boolean hasSelection;
     private boolean firstCursorPos = true;
     private boolean fly;
@@ -931,8 +927,8 @@ public class VoxelGameGL {
             hasSelection = false;
             return;
         }
-        Vector3f dir = tmpq.rotationX(angx).rotateY(angy).positiveZ(tmpv3f).negate();
-        findAndSetSelectedVoxel((float) playerPosition.x, (float) playerPosition.y, (float) playerPosition.z, dir.x, dir.y, dir.z);
+        Float3 dir = FloatQuat.makeRotationX(angx).rotateY(angy).invPositiveZ().negate();
+        findAndSetSelectedVoxel((float) playerPosition.x(), (float) playerPosition.y(), (float) playerPosition.z(), dir.x(), dir.y(), dir.z());
     }
 
     /**
@@ -982,7 +978,7 @@ public class VoxelGameGL {
     private void store(int x, int y, int z, byte v) {
         /* Perform arithmetic/sign-preserving shift to calculate chunk position */
         int cx = x >> CHUNK_SIZE_SHIFT, cz = z >> CHUNK_SIZE_SHIFT;
-        Chunk chunk = chunkByCoordinate.get(new Vector2i(cx, cz));
+        Chunk chunk = chunkByCoordinate.get(new Int2(cx, cz));
         if (chunk == null) {
             System.err.println("Tried to store(" + x + ", " + y + ", " + z + ", " + v + ") to non-existing chunk");
             return;
@@ -1006,24 +1002,24 @@ public class VoxelGameGL {
      */
     private void updateEdgesOfNeighborChunks(int cx, int cz, int lx, int y, int lz, byte v) {
         if (lx == CHUNK_SIZE - 1) {
-            updateChunk(chunkByCoordinate.get(new Vector2i(cx + 1, cz)), voxelFieldFor(cx + 1, cz, false).store(-1, y, lz, v));
+            updateChunk(chunkByCoordinate.get(new Int2(cx + 1, cz)), voxelFieldFor(cx + 1, cz, false).store(-1, y, lz, v));
             if (lz == CHUNK_SIZE - 1) {
-                updateChunk(chunkByCoordinate.get(new Vector2i(cx + 1, cz + 1)), voxelFieldFor(cx + 1, cz + 1, false).store(-1, y, -1, v));
+                updateChunk(chunkByCoordinate.get(new Int2(cx + 1, cz + 1)), voxelFieldFor(cx + 1, cz + 1, false).store(-1, y, -1, v));
             } else if (lz == 0) {
-                updateChunk(chunkByCoordinate.get(new Vector2i(cx + 1, cz - 1)), voxelFieldFor(cx + 1, cz - 1, false).store(-1, y, CHUNK_SIZE, v));
+                updateChunk(chunkByCoordinate.get(new Int2(cx + 1, cz - 1)), voxelFieldFor(cx + 1, cz - 1, false).store(-1, y, CHUNK_SIZE, v));
             }
         } else if (lx == 0) {
-            updateChunk(chunkByCoordinate.get(new Vector2i(cx - 1, cz)), voxelFieldFor(cx - 1, cz, false).store(CHUNK_SIZE, y, lz, v));
+            updateChunk(chunkByCoordinate.get(new Int2(cx - 1, cz)), voxelFieldFor(cx - 1, cz, false).store(CHUNK_SIZE, y, lz, v));
             if (lz == CHUNK_SIZE - 1) {
-                updateChunk(chunkByCoordinate.get(new Vector2i(cx - 1, cz + 1)), voxelFieldFor(cx - 1, cz + 1, false).store(CHUNK_SIZE, y, -1, v));
+                updateChunk(chunkByCoordinate.get(new Int2(cx - 1, cz + 1)), voxelFieldFor(cx - 1, cz + 1, false).store(CHUNK_SIZE, y, -1, v));
             } else if (lz == 0) {
-                updateChunk(chunkByCoordinate.get(new Vector2i(cx - 1, cz - 1)), voxelFieldFor(cx - 1, cz - 1, false).store(CHUNK_SIZE, y, CHUNK_SIZE, v));
+                updateChunk(chunkByCoordinate.get(new Int2(cx - 1, cz - 1)), voxelFieldFor(cx - 1, cz - 1, false).store(CHUNK_SIZE, y, CHUNK_SIZE, v));
             }
         }
         if (lz == CHUNK_SIZE - 1) {
-            updateChunk(chunkByCoordinate.get(new Vector2i(cx, cz + 1)), voxelFieldFor(cx, cz + 1, false).store(lx, y, -1, v));
+            updateChunk(chunkByCoordinate.get(new Int2(cx, cz + 1)), voxelFieldFor(cx, cz + 1, false).store(lx, y, -1, v));
         } else if (lz == 0) {
-            updateChunk(chunkByCoordinate.get(new Vector2i(cx, cz - 1)), voxelFieldFor(cx, cz - 1, false).store(lx, y, CHUNK_SIZE, v));
+            updateChunk(chunkByCoordinate.get(new Int2(cx, cz - 1)), voxelFieldFor(cx, cz - 1, false).store(lx, y, CHUNK_SIZE, v));
         }
     }
 
@@ -1070,8 +1066,8 @@ public class VoxelGameGL {
         for (int i = 0; i < maxSteps && py >= 0; i++) {
             if (i > 0 && py < CHUNK_HEIGHT) {
                 if (load(px, py, pz) != 0) {
-                    selectedVoxelPosition.set(px, py, pz);
-                    sideOffset.set(-cmpx*sx, -cmpy*sy, -cmpz*sz);
+                    selectedVoxelPosition = new Int3(px, py, pz);
+                    sideOffset = new Int3(-cmpx*sx, -cmpy*sy, -cmpz*sz);
                     hasSelection = true;
                     return;
                 }
@@ -1105,13 +1101,13 @@ public class VoxelGameGL {
     }
 
     private void removeSelectedVoxel() {
-        store(selectedVoxelPosition.x, selectedVoxelPosition.y, selectedVoxelPosition.z, (byte) 0);
+        store(selectedVoxelPosition.x(), selectedVoxelPosition.y(), selectedVoxelPosition.z(), (byte) 0);
     }
 
     private void placeAtSelectedVoxel() {
-        if (selectedVoxelPosition.y + sideOffset.y < 0 || selectedVoxelPosition.y + sideOffset.y >= CHUNK_HEIGHT)
+        if (selectedVoxelPosition.y() + sideOffset.y() < 0 || selectedVoxelPosition.y() + sideOffset.y() >= CHUNK_HEIGHT)
             return;
-        store(selectedVoxelPosition.x + sideOffset.x, selectedVoxelPosition.y + sideOffset.y, selectedVoxelPosition.z + sideOffset.z, (byte) 3);
+        store(selectedVoxelPosition.x() + sideOffset.x(), selectedVoxelPosition.y() + sideOffset.y(), selectedVoxelPosition.z() + sideOffset.z(), (byte) 3);
     }
 
     /**
@@ -1364,7 +1360,7 @@ public class VoxelGameGL {
      *         otherwise
      */
     private Chunk ensureChunk(int cx, int cz) {
-        if (chunkByCoordinate.containsKey(new Vector2i(cx, cz)))
+        if (chunkByCoordinate.containsKey(new Int2(cx, cz)))
             return null;
         return createChunk(cx, cz);
     }
@@ -1400,7 +1396,7 @@ public class VoxelGameGL {
                     + INT_FORMATTER.format(computePerFaceBufferObjectSize() / 1024 / 1024) + " MB)");
             System.out.println("Number of faces:  " + INT_FORMATTER.format(activeFaceCount));
         }
-        chunkByCoordinate.remove(new Vector2i(chunk.cx, chunk.cz));
+        chunkByCoordinate.remove(new Int2(chunk.cx, chunk.cz));
         return numDiff;
     }
 
@@ -1413,7 +1409,7 @@ public class VoxelGameGL {
     private Chunk createChunk(int cx, int cz) {
         Chunk chunk = new Chunk(cx, cz);
         allChunks.add(chunk);
-        chunkByCoordinate.put(new Vector2i(cx, cz), chunk);
+        chunkByCoordinate.put(new Int2(cx, cz), chunk);
         chunk.index = allocateChunkIndex();
         addFrontier(chunk);
         chunkBuildTasksCount.incrementAndGet();
@@ -1482,7 +1478,7 @@ public class VoxelGameGL {
      * position <code>(cx, cz)</code>.
      */
     private void updateFrontierNeighbor(Chunk frontier, int cx, int cz) {
-        Chunk n = chunkByCoordinate.get(new Vector2i(cx, cz));
+        Chunk n = chunkByCoordinate.get(new Int2(cx, cz));
         if (n != null) {
             n.neighbors++;
             frontier.neighbors++;
@@ -1506,7 +1502,7 @@ public class VoxelGameGL {
     }
 
     private int onFrontierChunkRemoved(int cx, int cz, double d) {
-        Chunk n = chunkByCoordinate.get(new Vector2i(cx, cz));
+        Chunk n = chunkByCoordinate.get(new Int2(cx, cz));
         if (n != null) {
             n.neighbors--;
             if (!frontierChunks.contains(n) && (chunkInRenderDistance(cx, cz) || distToChunk(cx, cz) < d)) {
@@ -1563,7 +1559,7 @@ public class VoxelGameGL {
      *                     the cache
      */
     private VoxelField voxelFieldFor(int cx, int cz, boolean throughCache) {
-        Vector2i pos = new Vector2i(cx, cz);
+        Int2 pos = new Int2(cx, cz);
         VoxelField f;
         if (!throughCache) {
             synchronized (fieldCache) {
@@ -2239,28 +2235,28 @@ public class VoxelGameGL {
 
     private void handleKeyboardInput() {
         float factor = fly ? 20f : 5f;
-        playerVelocity.x = 0f;
+        playerVelocity = playerVelocity.withX(0f);
         if (fly) {
-            playerVelocity.y = 0f;
+            playerVelocity = playerVelocity.withY(0f);
         }
-        playerVelocity.z = 0f;
+        playerVelocity = playerVelocity.withZ(0f);
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor = fly ? 180f : 20f;
         if (keydown[GLFW_KEY_W])
-            playerVelocity.sub(vMat.positiveZ(tmpv3f).mul(factor, fly ? factor : 0, factor));
+            playerVelocity = playerVelocity.sub(vMat.invPositiveZ().mul(factor, fly ? factor : 0, factor));
         if (keydown[GLFW_KEY_S])
-            playerVelocity.add(vMat.positiveZ(tmpv3f).mul(factor, fly ? factor : 0, factor));
+            playerVelocity = playerVelocity.add(vMat.invPositiveZ().mul(factor, fly ? factor : 0, factor));
         if (keydown[GLFW_KEY_A])
-            playerVelocity.sub(vMat.positiveX(tmpv3f).mul(factor, fly ? factor : 0, factor));
+            playerVelocity = playerVelocity.sub(vMat.invPositiveX().mul(factor, fly ? factor : 0, factor));
         if (keydown[GLFW_KEY_D])
-            playerVelocity.add(vMat.positiveX(tmpv3f).mul(factor, fly ? factor : 0, factor));
+            playerVelocity = playerVelocity.add(vMat.invPositiveX().mul(factor, fly ? factor : 0, factor));
         if (keydown[GLFW_KEY_SPACE] && fly)
-            playerVelocity.add(vMat.positiveY(tmpv3f).mul(fly ? factor : 1));
+            playerVelocity = playerVelocity.add(vMat.invPositiveY().mul(fly ? factor : 1));
         if (keydown[GLFW_KEY_LEFT_CONTROL] && fly)
-            playerVelocity.sub(vMat.positiveY(tmpv3f).mul(fly ? factor : 0));
+            playerVelocity = playerVelocity.sub(vMat.invPositiveY().mul(fly ? factor : 0));
         if (!fly && keydown[GLFW_KEY_SPACE] && !jumping) {
             jumping = true;
-            playerVelocity.add(0, 13, 0);
+            playerVelocity = playerVelocity.add(0, 13, 0);
         } else if (!keydown[GLFW_KEY_SPACE]) {
             jumping = false;
         }
@@ -2273,18 +2269,18 @@ public class VoxelGameGL {
         dangx *= 0.0994f;
         dangy *= 0.0994f;
         if (!fly) {
-            playerVelocity.add(playerAcceleration.mul(dt, tmpv3f));
-            handleCollisions(dt, playerVelocity, playerPosition);
+            playerVelocity = playerVelocity.add(playerAcceleration.mul(dt));
+            handleCollisions(dt);
         } else {
-            playerPosition.add(playerVelocity.mul(dt, tmpv3f));
+            playerPosition = playerPosition.add(playerVelocity.mul(dt).toDouble());
         }
-        vMat.rotation(tmpq.rotationX(angx).rotateY(angy));
-        vMat.translate((float) -(playerPosition.x - floor(playerPosition.x)), (float) -(playerPosition.y - floor(playerPosition.y)),
-                (float) -(playerPosition.z - floor(playerPosition.z)));
-        pMat.setPerspective((float) toRadians(FOV_DEGREES), (float) width / height, useInverseDepth ? FAR : NEAR, useInverseDepth ? NEAR : FAR,
-                useInverseDepth);
-        pMat.mulPerspectiveAffine(vMat, mvpMat);
-        mvpMat.invert(imvpMat);
+        vMat = Float3x4.makeRotationQuat(FloatQuat.makeRotationX(angx).rotateY(angy));
+        vMat = vMat.translate((float) -(playerPosition.x() - floor(playerPosition.x())), (float) -(playerPosition.y() - floor(playerPosition.y())),
+                (float) -(playerPosition.z() - floor(playerPosition.z())));
+        pMat = Float4x4.makePerspective((float) toRadians(FOV_DEGREES), (float) width / height, useInverseDepth ? FAR : NEAR, useInverseDepth ? NEAR : FAR,
+                useInverseDepth ? DepthRange.ZERO_TO_ONE : DepthRange.NEGATIVE_ONE_TO_ONE);
+        mvpMat = pMat.mul(vMat);
+        imvpMat = mvpMat.invert();
         updateFrustumPlanes();
     }
 
@@ -2292,32 +2288,32 @@ public class VoxelGameGL {
      * Update the plane equation coefficients for the frustum planes from the {@link #mvpMat}.
      */
     private void updateFrustumPlanes() {
-        Matrix4f m = mvpMat;
-        nxX = m.m03() + m.m00();
-        nxY = m.m13() + m.m10();
-        nxZ = m.m23() + m.m20();
-        nxW = m.m33() + m.m30();
-        pxX = m.m03() - m.m00();
-        pxY = m.m13() - m.m10();
-        pxZ = m.m23() - m.m20();
-        pxW = m.m33() - m.m30();
-        nyX = m.m03() + m.m01();
-        nyY = m.m13() + m.m11();
-        nyZ = m.m23() + m.m21();
-        nyW = m.m33() + m.m31();
-        pyX = m.m03() - m.m01();
-        pyY = m.m13() - m.m11();
-        pyZ = m.m23() - m.m21();
-        pyW = m.m33() - m.m31();
+        Float4x4 m = mvpMat;
+        nxX = m.m30() + m.m00();
+        nxY = m.m31() + m.m01();
+        nxZ = m.m32() + m.m02();
+        nxW = m.m33() + m.m03();
+        pxX = m.m30() - m.m00();
+        pxY = m.m31() - m.m01();
+        pxZ = m.m32() - m.m02();
+        pxW = m.m33() - m.m03();
+        nyX = m.m30() + m.m10();
+        nyY = m.m31() + m.m11();
+        nyZ = m.m32() + m.m12();
+        nyW = m.m33() + m.m13();
+        pyX = m.m30() - m.m10();
+        pyY = m.m31() - m.m11();
+        pyZ = m.m32() - m.m12();
+        pyW = m.m33() - m.m13();
     }
 
     /**
      * Determine whether the given chunk does <i>not</i> intersect the view frustum.
      */
     private boolean chunkNotInFrustum(Chunk chunk) {
-        float xf = (chunk.cx << CHUNK_SIZE_SHIFT) - (float) floor(playerPosition.x);
-        float ymin = chunk.minY - (float) floor(playerPosition.y), ymax = chunk.maxY - (float) floor(playerPosition.y);
-        float zf = (chunk.cz << CHUNK_SIZE_SHIFT) - (float) floor(playerPosition.z);
+        float xf = (chunk.cx << CHUNK_SIZE_SHIFT) - (float) floor(playerPosition.x());
+        float ymin = chunk.minY - (float) floor(playerPosition.y()), ymax = chunk.maxY - (float) floor(playerPosition.y());
+        float zf = (chunk.cz << CHUNK_SIZE_SHIFT) - (float) floor(playerPosition.z());
         return culledXY(xf, ymin, zf, xf + CHUNK_SIZE, ymax + 1, zf + CHUNK_SIZE);
     }
 
@@ -2341,7 +2337,7 @@ public class VoxelGameGL {
         float margin = CHUNK_SIZE * 0.5f;
         int minX = chunk.cx << CHUNK_SIZE_SHIFT, maxX = minX + CHUNK_SIZE;
         int minZ = chunk.cz << CHUNK_SIZE_SHIFT, maxZ = minZ + CHUNK_SIZE;
-        return playerPosition.x + margin >= minX && playerPosition.x - margin <= maxX && playerPosition.z + margin >= minZ && playerPosition.z - margin <= maxZ;
+        return playerPosition.x() + margin >= minX && playerPosition.x() - margin <= maxX && playerPosition.z() + margin >= minZ && playerPosition.z() - margin <= maxZ;
     }
 
     /**
@@ -2433,31 +2429,31 @@ public class VoxelGameGL {
      * <code>(cx, cz)</code>.
      */
     private double distToChunk(int cx, int cz) {
-        double dx = playerPosition.x - (cx + 0.5) * CHUNK_SIZE;
-        double dz = playerPosition.z - (cz + 0.5) * CHUNK_SIZE;
+        double dx = playerPosition.x() - (cx + 0.5) * CHUNK_SIZE;
+        double dz = playerPosition.z() - (cz + 0.5) * CHUNK_SIZE;
         return dx * dx + dz * dz;
     }
 
     /**
      * Handle any collisions with the player and the voxels.
      */
-    private void handleCollisions(float dt, Vector3f v, Vector3d p) {
+    private void handleCollisions(float dt) {
         List<Contact> contacts = new ArrayList<>();
-        collisionDetection(dt, v, contacts);
-        collisionResponse(dt, v, p, contacts);
+        collisionDetection(dt, playerVelocity, contacts);
+        collisionResponse(dt, contacts);
     }
 
     /**
      * Detect possible collision candidates.
      */
-    private void collisionDetection(float dt, Vector3f v, List<Contact> contacts) {
-        float dx = v.x * dt, dy = v.y * dt, dz = v.z * dt;
-        int minX = (int) floor(playerPosition.x - PLAYER_WIDTH + (dx < 0 ? dx : 0));
-        int maxX = (int) floor(playerPosition.x + PLAYER_WIDTH + (dx > 0 ? dx : 0));
-        int minY = (int) floor(playerPosition.y - PLAYER_EYE_HEIGHT + (dy < 0 ? dy : 0));
-        int maxY = (int) floor(playerPosition.y + PLAYER_HEIGHT - PLAYER_EYE_HEIGHT + (dy > 0 ? dy : 0));
-        int minZ = (int) floor(playerPosition.z - PLAYER_WIDTH + (dz < 0 ? dz : 0));
-        int maxZ = (int) floor(playerPosition.z + PLAYER_WIDTH + (dz > 0 ? dz : 0));
+    private void collisionDetection(float dt, Float3 v, List<Contact> contacts) {
+        float dx = v.x() * dt, dy = v.y() * dt, dz = v.z() * dt;
+        int minX = (int) floor(playerPosition.x() - PLAYER_WIDTH + (dx < 0 ? dx : 0));
+        int maxX = (int) floor(playerPosition.x() + PLAYER_WIDTH + (dx > 0 ? dx : 0));
+        int minY = (int) floor(playerPosition.y() - PLAYER_EYE_HEIGHT + (dy < 0 ? dy : 0));
+        int maxY = (int) floor(playerPosition.y() + PLAYER_HEIGHT - PLAYER_EYE_HEIGHT + (dy > 0 ? dy : 0));
+        int minZ = (int) floor(playerPosition.z() - PLAYER_WIDTH + (dz < 0 ? dz : 0));
+        int maxZ = (int) floor(playerPosition.z() + PLAYER_WIDTH + (dz > 0 ? dz : 0));
         /* Just loop over all voxels that could possibly collide with the player */
         for (int y = min(CHUNK_HEIGHT - 1, maxY); y >= 0 && y >= minY; y--) {
             for (int z = minZ; z <= maxZ; z++) {
@@ -2465,7 +2461,7 @@ public class VoxelGameGL {
                     if (load(x, y, z) == EMPTY_VOXEL)
                         continue;
                     /* and perform swept-aabb intersection */
-                    intersectSweptAabbAabb(x, y, z, (float) (playerPosition.x - x), (float) (playerPosition.y - y), (float) (playerPosition.z - z), dx, dy, dz,
+                    intersectSweptAabbAabb(x, y, z, (float) (playerPosition.x() - x), (float) (playerPosition.y() - y), (float) (playerPosition.z() - z), dx, dy, dz,
                             contacts);
                 }
             }
@@ -2509,38 +2505,38 @@ public class VoxelGameGL {
     /**
      * Respond to all found collision contacts.
      */
-    private void collisionResponse(float dt, Vector3f v, Vector3d p, List<Contact> contacts) {
+    private void collisionResponse(float dt, List<Contact> contacts) {
         sort(contacts);
         int minX = Integer.MIN_VALUE, maxX = Integer.MAX_VALUE, minY = Integer.MIN_VALUE, maxY = Integer.MAX_VALUE, minZ = Integer.MIN_VALUE,
                 maxZ = Integer.MAX_VALUE;
         float elapsedTime = 0f;
-        float dx = v.x * dt, dy = v.y * dt, dz = v.z * dt;
+        float dx = playerVelocity.x() * dt, dy = playerVelocity.y() * dt, dz = playerVelocity.z() * dt;
         for (int i = 0; i < contacts.size(); i++) {
             Contact contact = contacts.get(i);
             if (contact.x <= minX || contact.y <= minY || contact.z <= minZ || contact.x >= maxX || contact.y >= maxY || contact.z >= maxZ)
                 continue;
             float t = contact.t - elapsedTime;
-            p.add(dx * t, dy * t, dz * t);
+            playerPosition = playerPosition.add(dx * t, dy * t, dz * t);
             elapsedTime += t;
             if (contact.nx != 0) {
                 minX = dx < 0 ? max(minX, contact.x) : minX;
                 maxX = dx < 0 ? maxX : min(maxX, contact.x);
-                v.x = 0f;
+                playerVelocity = playerVelocity.withX(0f);
                 dx = 0f;
             } else if (contact.ny != 0) {
                 minY = dy < 0 ? max(minY, contact.y) : contact.y - (int) PLAYER_HEIGHT;
                 maxY = dy < 0 ? contact.y + (int) ceil(PLAYER_HEIGHT) + 1 : min(maxY, contact.y);
-                v.y = 0f;
+                playerVelocity = playerVelocity.withY(0f);
                 dy = 0f;
             } else if (contact.nz != 0) {
                 minZ = dz < 0 ? max(minZ, contact.z) : minZ;
                 maxZ = dz < 0 ? maxZ : min(maxZ, contact.z);
-                v.z = 0f;
+                playerVelocity = playerVelocity.withZ(0f);
                 dz = 0f;
             }
         }
         float trem = 1f - elapsedTime;
-        p.add(dx * trem, dy * trem, dz * trem);
+        playerPosition = playerPosition.add(dx * trem, dy * trem, dz * trem);
     }
 
     /**
@@ -3013,13 +3009,13 @@ public class VoxelGameGL {
                 ubo = stack.nmalloc(size);
                 uboPos = 0L;
             }
-            mvpMat.getToAddress(ubo + uboPos);
+            mvpMat.storeCMUnsafe(ubo + uboPos);
             uboPos += 16 * Float.BYTES;
-            mvpMat.getRow(3, tmpv4f).getToAddress(ubo + uboPos);
+            mvpMat.getRow(3).storeUnsafe(ubo + uboPos);
             uboPos += 4 * Float.BYTES;
-            memPutInt(ubo + uboPos, (int) floor(playerPosition.x));
-            memPutInt(ubo + uboPos + Integer.BYTES, (int) floor(playerPosition.y));
-            memPutInt(ubo + uboPos + Integer.BYTES * 2, (int) floor(playerPosition.z));
+            memPutInt(ubo + uboPos, (int) floor(playerPosition.x()));
+            memPutInt(ubo + uboPos + Integer.BYTES, (int) floor(playerPosition.y()));
+            memPutInt(ubo + uboPos + Integer.BYTES * 2, (int) floor(playerPosition.z()));
             uboPos += 3 * Float.BYTES;
             glBindBuffer(GL_UNIFORM_BUFFER, chunksProgramUbo);
             if (useBufferStorage) {
@@ -3044,11 +3040,11 @@ public class VoxelGameGL {
                 ubo = stack.nmalloc(size);
                 uboPos = 0L;
             }
-            mvpMat.getToAddress(ubo + uboPos);
+            mvpMat.storeCMUnsafe(ubo + uboPos);
             uboPos += 16 * Float.BYTES;
-            memPutInt(ubo + uboPos, (int) floor(playerPosition.x));
-            memPutInt(ubo + uboPos + Integer.BYTES, (int) floor(playerPosition.y));
-            memPutInt(ubo + uboPos + Integer.BYTES * 2, (int) floor(playerPosition.z));
+            memPutInt(ubo + uboPos, (int) floor(playerPosition.x()));
+            memPutInt(ubo + uboPos + Integer.BYTES, (int) floor(playerPosition.y()));
+            memPutInt(ubo + uboPos + Integer.BYTES * 2, (int) floor(playerPosition.z()));
             uboPos += 3 * Integer.BYTES;
             glBindBuffer(GL_UNIFORM_BUFFER, boundingBoxesProgramUbo);
             if (useBufferStorage) {
@@ -3264,7 +3260,7 @@ public class VoxelGameGL {
                  * Update player's position and matrices.
                  */
                 updatePlayerPositionAndMatrices(dt);
-                
+
                 /*
                  * Check if we support MDI.
                  */
@@ -3318,9 +3314,9 @@ public class VoxelGameGL {
      */
     private void updateStatsInWindowTitle(float dt) {
         if (statsTotalFramesTime >= 0.5f) {
-            int px = (int) floor(playerPosition.x);
-            int py = (int) floor(playerPosition.y);
-            int pz = (int) floor(playerPosition.z);
+            int px = (int) floor(playerPosition.x());
+            int py = (int) floor(playerPosition.y());
+            int pz = (int) floor(playerPosition.z());
             windowStatsString = statsFrames * 2 + " FPS, " + INT_FORMATTER.format(allChunks.size()) + " act. chunks, " + INT_FORMATTER.format(numChunksInFrustum)
                 + " chunks in frustum, GPU mem. " + INT_FORMATTER.format(computePerFaceBufferObjectSize() / 1024 / 1024) + " MB @ " + px + " , "
                 + py + " , " + pz;
@@ -3374,7 +3370,7 @@ public class VoxelGameGL {
     /**
      * Update the current region of the UBO for the drawing the selection quad.
      */
-    private void updateSelectionProgramUbo(Matrix4f mvp, float r, float g, float b) {
+    private void updateSelectionProgramUbo(Float4x4 mvp, float r, float g, float b) {
         /* Round up to the next multiple of the UBO alignment */
         int size = roundUpToNextMultiple(selectionProgramUboSize, uniformBufferOffsetAlignment);
         try (MemoryStack stack = stackPush()) {
@@ -3386,7 +3382,7 @@ public class VoxelGameGL {
                 ubo = stack.nmalloc(size);
                 uboPos = 0L;
             }
-            mvp.getToAddress(ubo + uboPos);
+            mvp.storeCMUnsafe(ubo + uboPos);
             uboPos += 16 * Float.BYTES;
             glBindBufferRange(GL_UNIFORM_BUFFER, selectionProgramUboBlockIndex, selectionProgramUbo, (long) currentDynamicBufferIndex * size, size);
             if (useBufferStorage) {
@@ -3405,22 +3401,22 @@ public class VoxelGameGL {
             return;
         preDrawSelectionState();
         /* compute a player-relative position. The MVP matrix is already player-centered */
-        double dx = selectedVoxelPosition.x - floor(playerPosition.x);
-        double dy = selectedVoxelPosition.y - floor(playerPosition.y);
-        double dz = selectedVoxelPosition.z - floor(playerPosition.z);
-        tmpMat.set(mvpMat).translate((float) dx, (float) dy, (float) dz);
+        double dx = selectedVoxelPosition.x() - floor(playerPosition.x());
+        double dy = selectedVoxelPosition.y() - floor(playerPosition.y());
+        double dz = selectedVoxelPosition.z() - floor(playerPosition.z());
+        Float4x4 m = mvpMat.translate((float) dx, (float) dy, (float) dz);
         /* translate and rotate based on face side */
-        if (sideOffset.x != 0) {
-            tmpMat.translate(sideOffset.x > 0 ? 1 : 0, 0, 1).mul3x3(0, 0, -1, 0, 1, 0, 1, 0, 0);
-        } else if (sideOffset.y != 0) {
-            tmpMat.translate(0, sideOffset.y > 0 ? 1 : 0, 1).mul3x3(1, 0, 0, 0, 0, -1, 0, 1, 0);
-        } else if (sideOffset.z != 0) {
-            tmpMat.translate(0, 0, sideOffset.z > 0 ? 1 : 0).mul3x3(1, 0, 0, 0, 1, 0, 0, 0, 1);
+        if (sideOffset.x() != 0) {
+            m = m.translate(sideOffset.x() > 0 ? 1 : 0, 0, 1).mul(new Float3x3(new Float3(0, 0, -1), new Float3(0, 1, 0), new Float3(1, 0, 0)));
+        } else if (sideOffset.y() != 0) {
+            m = m.translate(0, sideOffset.y() > 0 ? 1 : 0, 1).mul(new Float3x3(new Float3(1, 0, 0), new Float3(0, 0, -1), new Float3(0, 1, 0)));
+        } else if (sideOffset.z() != 0) {
+            m = m.translate(0, 0, sideOffset.z() > 0 ? 1 : 0).mul(new Float3x3(new Float3(1, 0, 0), new Float3(0, 1, 0), new Float3(0, 0, 1)));
         }
         /* animate it a bit */
         float s = (float) sin(System.currentTimeMillis() / 4E2);
-        tmpMat.translate(0.5f, 0.5f, 0f).scale(0.3f + 0.1f * s * s);
-        updateSelectionProgramUbo(tmpMat, 0.2f, 0.3f, 0.6f);
+        m = m.translate(0.5f, 0.5f, 0f).scale(0.3f + 0.1f * s * s);
+        updateSelectionProgramUbo(m, 0.2f, 0.3f, 0.6f);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         postDrawSelectionState();
     }

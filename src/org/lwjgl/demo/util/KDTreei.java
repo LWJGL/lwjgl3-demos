@@ -9,7 +9,7 @@ import static java.util.Arrays.*;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.joml.Vector3d;
+import org.joml2.Double3;
 
 /**
  * KD-tree on integer lattices.
@@ -327,13 +327,13 @@ public class KDTreei<T extends Boundable<T>> {
             return r;
         }
 
-        private Node<B> findNode(Vector3d cameraPosition) {
-            Vector3d p = cameraPosition;
+        private Node<B> findNode(Double3 cameraPosition) {
+            Double3 p = cameraPosition;
             Box b = bb;
-            if (p.x < b.minX || p.x > b.maxX || p.y < b.minY || p.y > b.maxY || p.z < b.minZ || p.z > b.maxZ
+            if (p.x() < b.minX || p.x() > b.maxX || p.y() < b.minY || p.y() > b.maxY || p.z() < b.minZ || p.z() > b.maxZ
                     || left == null)
                 return this;
-            if (cameraPosition.get(splitAxis) < splitPos)
+            if (component(cameraPosition, splitAxis) < splitPos)
                 return left.findNode(cameraPosition);
             return right.findNode(cameraPosition);
         }
@@ -353,6 +353,19 @@ public class KDTreei<T extends Boundable<T>> {
                 left.intersects(minX, minY, minZ, maxX, maxY, maxZ, boundables);
                 right.intersects(minX, minY, minZ, maxX, maxY, maxZ, boundables);
             }
+        }
+    }
+
+    private static double component(Double3 v, int axis) {
+        switch (axis) {
+        case X:
+            return v.x();
+        case Y:
+            return v.y();
+        case Z:
+            return v.z();
+        default:
+            throw new IllegalArgumentException();
         }
     }
 
@@ -384,7 +397,7 @@ public class KDTreei<T extends Boundable<T>> {
         root.intersects(minX, minY, minZ, maxX, maxY, maxZ, boundables);
     }
 
-    public Node<T> findNode(Vector3d cameraPosition) {
+    public Node<T> findNode(Double3 cameraPosition) {
         return root.findNode(cameraPosition);
     }
 

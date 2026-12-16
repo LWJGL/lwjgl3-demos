@@ -4,9 +4,11 @@
  */
 package org.lwjgl.demo.bgfx;
 
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.DepthRange;
+import org.joml2.Float3;
+import org.joml2.Float3x4;
+import org.joml2.Float4x4;
+import org.joml2.Handedness;
 import org.lwjgl.bgfx.*;
 
 import java.io.BufferedInputStream;
@@ -22,7 +24,7 @@ import static org.lwjgl.system.MemoryUtil.*;
 final class BGFXDemoUtil {
 
     private static int renderer = -1;
-    private static boolean zZeroToOne;
+    private static DepthRange depthRange;
 
     private static BGFXReleaseFunctionCallback releaseMemoryCb = BGFXReleaseFunctionCallback.create((_ptr, _userData) -> nmemFree(_ptr));
 
@@ -31,7 +33,7 @@ final class BGFXDemoUtil {
 
     static void configure(int renderer) {
         BGFXDemoUtil.renderer = renderer;
-        BGFXDemoUtil.zZeroToOne = !bgfx_get_caps().homogeneousDepth();
+        BGFXDemoUtil.depthRange = bgfx_get_caps().homogeneousDepth() ? DepthRange.NEGATIVE_ONE_TO_ONE : DepthRange.ZERO_TO_ONE;
     }
 
     static void dispose() {
@@ -240,18 +242,18 @@ final class BGFXDemoUtil {
         }
     }
 
-    static void lookAt(Vector3f at, Vector3f eye, Matrix4x3f dest) {
-        dest.setLookAtLH(eye.x, eye.y, eye.z, at.x, at.y, at.z, 0.0f, 1.0f, 0.0f);
+    static Float3x4 lookAt(Float3 at, Float3 eye) {
+        return Float3x4.makeLookAt(eye.x(), eye.y(), eye.z(), at.x(), at.y(), at.z(), 0.0f, 1.0f, 0.0f, Handedness.LEFT_HANDED);
     }
 
-    static void perspective(float fov, int width, int height, float near, float far, Matrix4f dest) {
+    static Float4x4 perspective(float fov, int width, int height, float near, float far) {
         float fovRadians = fov * (float) Math.PI / 180.0f;
         float aspect = width / (float) height;
-        dest.setPerspectiveLH(fovRadians, aspect, near, far, zZeroToOne);
+        return Float4x4.makePerspective(fovRadians, aspect, near, far, Handedness.LEFT_HANDED, depthRange);
     }
 
-    static void ortho(float left, float right, float bottom, float top, float zNear, float zFar, Matrix4x3f dest) {
-        dest.setOrthoLH(left, right, bottom, top, zNear, zFar, zZeroToOne);
+    static Float4x4 ortho(float left, float right, float bottom, float top, float zNear, float zFar) {
+        return Float4x4.makeOrtho(left, right, bottom, top, zNear, zFar, Handedness.LEFT_HANDED, depthRange);
     }
 
 }

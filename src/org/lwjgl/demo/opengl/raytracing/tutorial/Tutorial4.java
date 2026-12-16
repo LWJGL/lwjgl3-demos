@@ -10,9 +10,9 @@ import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
-import org.joml.Matrix4f;
-import org.joml.Matrix4x3f;
-import org.joml.Vector3f;
+import org.joml2.Float4x4;
+import org.joml2.Float3x4;
+import org.joml2.Float3;
 
 import java.io.IOException;
 import java.nio.IntBuffer;
@@ -109,13 +109,12 @@ public class Tutorial4 {
     private float specularFactor = 0.0f;
 
     private boolean[] keydown = new boolean[GLFW.GLFW_KEY_LAST + 1];
-    private Matrix4f projMatrix = new Matrix4f();
-    private Matrix4x3f viewMatrix = new Matrix4x3f();
-    private Matrix4f invViewProjMatrix = new Matrix4f();
-    private Vector3f tmpVector = new Vector3f();
-    private Vector3f cameraPosition = new Vector3f(-4.0f, 3.0f, 3.0f);
-    private Vector3f cameraLookAt = new Vector3f(0.0f, 0.5f, 0.0f);
-    private Vector3f cameraUp = new Vector3f(0.0f, 1.0f, 0.0f);
+    private Float4x4 projMatrix = new Float4x4();
+    private Float3x4 viewMatrix = new Float3x4();
+    private Float4x4 invViewProjMatrix = new Float4x4();
+    private Float3 cameraPosition = new Float3(-4.0f, 3.0f, 3.0f);
+    private Float3 cameraLookAt = new Float3(0.0f, 0.5f, 0.0f);
+    private Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
 
     /*
      * All the GLFW callbacks we use to detect certain events, such as keyboard and
@@ -240,8 +239,8 @@ public class Tutorial4 {
                 if (mouseDown) {
                     float deltaX = (float) x - Tutorial4.this.mouseX;
                     float deltaY = (float) y - Tutorial4.this.mouseY;
-                    Tutorial4.this.viewMatrix.rotateLocalY(deltaX * 0.01f);
-                    Tutorial4.this.viewMatrix.rotateLocalX(deltaY * 0.01f);
+                    Tutorial4.this.viewMatrix = Tutorial4.this.viewMatrix.preRotateY(deltaX * 0.01f);
+                    Tutorial4.this.viewMatrix = Tutorial4.this.viewMatrix.preRotateX(deltaY * 0.01f);
                     /*
                      * Reset the frame counter. Any change in camera position will reset the current
                      * accumulated result.
@@ -284,7 +283,7 @@ public class Tutorial4 {
         GL.createCapabilities();
         debugProc = GLUtil.setupDebugMessageCallback();
 
-        viewMatrix.setLookAt(cameraPosition, cameraLookAt, cameraUp);
+        viewMatrix = Float3x4.makeLookAt(cameraPosition, cameraLookAt, cameraUp);
 
         /* Create all needed GL resources */
         createFramebufferTexture();
@@ -438,35 +437,35 @@ public class Tutorial4 {
         if (keydown[GLFW_KEY_LEFT_SHIFT])
             factor = 3.0f;
         if (keydown[GLFW_KEY_W]) {
-            viewMatrix.translateLocal(0, 0, factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, factor * dt);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_S]) {
-            viewMatrix.translateLocal(0, 0, -factor * dt);
+            viewMatrix = viewMatrix.preTranslate(0, 0, -factor * dt);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_A]) {
-            viewMatrix.translateLocal(factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(factor * dt, 0, 0);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_D]) {
-            viewMatrix.translateLocal(-factor * dt, 0, 0);
+            viewMatrix = viewMatrix.preTranslate(-factor * dt, 0, 0);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_Q]) {
-            viewMatrix.rotateLocalZ(-factor * dt);
+            viewMatrix = viewMatrix.preRotateZ(-factor * dt);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_E]) {
-            viewMatrix.rotateLocalZ(factor * dt);
+            viewMatrix = viewMatrix.preRotateZ(factor * dt);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_LEFT_CONTROL]) {
-            viewMatrix.translateLocal(0, factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, factor * dt, 0);
             frameNumber = 0;
         }
         if (keydown[GLFW_KEY_SPACE]) {
-            viewMatrix.translateLocal(0, -factor * dt, 0);
+            viewMatrix = viewMatrix.preTranslate(0, -factor * dt, 0);
             frameNumber = 0;
         }
     }
@@ -487,7 +486,7 @@ public class Tutorial4 {
          * texture.
          */
         if (resetFramebuffer) {
-            projMatrix.setPerspective((float) Math.toRadians(60.0f), (float) width / height, 1f, 2f);
+            projMatrix = Float4x4.makePerspective((float) Math.toRadians(60.0f), (float) width / height, 1f, 2f);
             resizeFramebufferTexture();
             resetFramebuffer = false;
         }
@@ -523,22 +522,22 @@ public class Tutorial4 {
          * Invert the view-projection matrix to unproject NDC-space coordinates to
          * world-space vectors. See next few statements.
          */
-        projMatrix.invertPerspectiveView(viewMatrix, invViewProjMatrix);
+        invViewProjMatrix = projMatrix.invertPerspectiveView(viewMatrix);
         /*
          * Compute and set the view frustum corner rays in the shader for the shader to
          * compute the direction from the eye through a framebuffer's pixel center for a
          * given shader work item.
          */
-        viewMatrix.origin(cameraPosition);
-        glUniform3f(eyeUniform, cameraPosition.x, cameraPosition.y, cameraPosition.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray00Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(-1, 1, 0)).sub(cameraPosition);
-        glUniform3f(ray01Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, -1, 0)).sub(cameraPosition);
-        glUniform3f(ray10Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
-        invViewProjMatrix.transformProject(tmpVector.set(1, 1, 0)).sub(cameraPosition);
-        glUniform3f(ray11Uniform, tmpVector.x, tmpVector.y, tmpVector.z);
+        cameraPosition = viewMatrix.origin();
+        glUniform3f(eyeUniform, cameraPosition.x(), cameraPosition.y(), cameraPosition.z());
+        Float3 ray00 = invViewProjMatrix.transformProject(-1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray00Uniform, ray00.x(), ray00.y(), ray00.z());
+        Float3 ray01 = invViewProjMatrix.transformProject(-1, 1, 0).sub(cameraPosition);
+        glUniform3f(ray01Uniform, ray01.x(), ray01.y(), ray01.z());
+        Float3 ray10 = invViewProjMatrix.transformProject(1, -1, 0).sub(cameraPosition);
+        glUniform3f(ray10Uniform, ray10.x(), ray10.y(), ray10.z());
+        Float3 ray11 = invViewProjMatrix.transformProject(1, 1, 0).sub(cameraPosition);
+        glUniform3f(ray11Uniform, ray11.x(), ray11.y(), ray11.z());
 
         /*
          * Bind level 0 of framebuffer texture as writable and readable image in the

@@ -15,7 +15,7 @@ import java.nio.*;
 import java.util.*;
 import java.util.zip.*;
 
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.*;
 import org.lwjgl.assimp.*;
 import org.lwjgl.glfw.*;
@@ -96,11 +96,11 @@ public class Omni2dShadow {
         }
     }
 
-    static Vector3f UP = new Vector3f(0, 0, -1);
+    static Float3 UP = new Float3(0, 0, -1);
     static int shadowMapWidth = 1024;
-    static Vector3f lightPosition = new Vector3f(0.0f, 0.5f, 0.0f);
-    static Vector3f cameraPosition = new Vector3f(0.0f, 16.0f, 4.0f);
-    static Vector3f cameraLookAt = new Vector3f();
+    static Float3 lightPosition = new Float3(0.0f, 0.5f, 0.0f);
+    static Float3 cameraPosition = new Float3(0.0f, 16.0f, 4.0f);
+    static Float3 cameraLookAt = new Float3();
     static float near = 0.2f;
     static float far = 30.0f;
 
@@ -122,9 +122,9 @@ public class Omni2dShadow {
 
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
-    Matrix4f lightProjection = new Matrix4f().setFrustum(-near, near, near * -1E-4f, near * 1E-4f, near, far);
-    Matrix4f camera = new Matrix4f();
-    Matrix4f lightTexProjection = new Matrix4f(lightProjection).translateLocal(1, 1, 1).scaleLocal(0.5f);
+    Float4x4 lightProjection = Float4x4.makeFrustum(-near, near, near * -1E-4f, near * 1E-4f, near, far);
+    Float4x4 camera = new Float4x4();
+    Float4x4 lightTexProjection = lightProjection.preTranslate(1, 1, 1).preScale(0.5f);
 
     GLCapabilities caps;
     GLFWErrorCallback errCallback;
@@ -185,18 +185,16 @@ public class Omni2dShadow {
             }
         });
         glfwSetCursorPosCallback(window, cpCallback = new GLFWCursorPosCallback() {
-            Vector3f origin = new Vector3f();
-            Vector3f dir = new Vector3f();
-            Vector3f point = new Vector3f();
-            Vector3f normal = new Vector3f(0, 1, 0);
-            int[] viewport = new int[4];
+            Float3 point = new Float3();
+            Float3 normal = new Float3(0, 1, 0);
 
             public void invoke(long window, double xpos, double ypos) {
-                viewport[2] = width;
-                viewport[3] = height;
-                camera.unprojectRay((float) xpos, height - (float) ypos, viewport, origin, dir);
+                Float4 viewport = new Float4(0, 0, width, height);
+                Float4x4.UnprojectRayResult ray = camera.unprojectRay(new Float2((float) xpos, height - (float) ypos), viewport);
+                Float3 origin = ray.rayOrigin();
+                Float3 dir = ray.rayDir();
                 float t = Intersectionf.intersectRayPlane(origin, dir, point, normal, 1E-6f);
-                lightPosition.set(dir).mul(t).add(origin).add(0f, 0.5f, 0f);
+                lightPosition = dir.mul(t).add(origin).add(0f, 0.5f, 0f);
             }
         });
 
@@ -341,7 +339,7 @@ public class Omni2dShadow {
     }
 
     void update() {
-        camera.setPerspective((float) Math.toRadians(45.0f), (float) width / height, 0.1f, 30.0f).lookAt(cameraPosition,
+        camera = Float4x4.makePerspective((float) Math.toRadians(45.0f), (float) width / height, 0.1f, 30.0f).lookAt(cameraPosition,
                 cameraLookAt, UP);
     }
 
@@ -358,8 +356,8 @@ public class Omni2dShadow {
     void renderShadowMap() {
         glUseProgram(shadowProgram);
         /* Set VP matrix of the "light cameras" */
-        glUniformMatrix4fv(shadowProgramProjectionUniform, false, lightProjection.get(matrixBuffer));
-        glUniform3f(shadowProgramLightPositionUniform, lightPosition.x, lightPosition.y, lightPosition.z);
+        glUniformMatrix4fv(shadowProgramProjectionUniform, false, lightProjection.storeCM(matrixBuffer));
+        glUniform3f(shadowProgramLightPositionUniform, lightPosition.x(), lightPosition.y(), lightPosition.z());
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glViewport(0, 0, shadowMapWidth, 1);
         /* Only clear depth buffer, since we don't have a color draw buffer */
@@ -377,11 +375,11 @@ public class Omni2dShadow {
     void renderNormal() {
         glUseProgram(normalProgram);
         /* Set VP matrix of camera */
-        glUniformMatrix4fv(normalProgramViewProjectionUniform, false, camera.get(matrixBuffer));
+        glUniformMatrix4fv(normalProgramViewProjectionUniform, false, camera.storeCM(matrixBuffer));
         /* Set Bias*P matrix that was used when doing the light-render */
-        glUniformMatrix4fv(normalProgramLightProjectionUniform, false, lightTexProjection.get(matrixBuffer));
+        glUniformMatrix4fv(normalProgramLightProjectionUniform, false, lightTexProjection.storeCM(matrixBuffer));
         /* Light position for lighting computation */
-        glUniform3f(normalProgramLightPositionUniform, lightPosition.x, lightPosition.y, lightPosition.z);
+        glUniform3f(normalProgramLightPositionUniform, lightPosition.x(), lightPosition.y(), lightPosition.z());
         glViewport(0, 0, width, height);
         /* Must clear both color and depth, since we are re-rendering the scene */
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
