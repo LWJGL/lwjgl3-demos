@@ -2924,6 +2924,7 @@ public class VoxelGameGL {
             indices.flip();
             count.flip();
             basevertex.flip();
+            numChunksInFrustum = count.remaining();
             updateChunksProgramUbo();
             glMultiDrawElementsBaseVertex(GL_TRIANGLE_STRIP, count, GL_UNSIGNED_SHORT, indices, basevertex);
         }
@@ -3261,12 +3262,16 @@ public class VoxelGameGL {
                  * Update player's position and matrices.
                  */
                 updatePlayerPositionAndMatrices(dt);
+                while (createInRenderDistanceAndDestroyOutOfRenderDistanceChunks())
+                  ;
+                determineSelectedVoxel();
 
                 /*
                  * Check if we support MDI.
                  */
                 if (useMultiDrawIndirect) {
                     int numChunks = updateIndirectBufferWithInFrustumChunks();
+                    numChunksInFrustum = numChunks;
                     drawChunksWithMultiDrawElementsIndirectCpuGenerated(numChunks);
                 } else {
                     /*
