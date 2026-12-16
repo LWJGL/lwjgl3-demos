@@ -106,6 +106,7 @@ public class HierarchicalSampleWarping {
       glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, framebufferTex, 0);
       if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         throw new AssertionError("Incomplete framebuffer");
+      glClearBufferfv(GL_COLOR, 0, new float[4]);
     }
 
     // Load an image, that we want to sample via hierarchical sample warping, into a texture

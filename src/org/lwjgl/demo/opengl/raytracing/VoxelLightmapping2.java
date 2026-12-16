@@ -256,6 +256,8 @@ public class VoxelLightmapping2 {
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lightmapTexture, 0);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, blendIndexTexture, 0);
         glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1 });
+        glClearBufferfv(GL_COLOR, 0, new float[4]);
+        glClearBufferfv(GL_COLOR, 1, new float[4]);
         int fboStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         if (fboStatus != GL_FRAMEBUFFER_COMPLETE) {
             throw new AssertionError("Could not create FBO: " + fboStatus);
@@ -647,6 +649,7 @@ public class VoxelLightmapping2 {
         glDisable(GL_CULL_FACE);
         glDisable(GL_DEPTH_TEST);
         glEnable(GL_BLEND);
+        glDisablei(GL_BLEND, 1);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glUseProgram(lightmapProgram);
         glUniform1f(lightmapProgramTimeUniform, (float) System.nanoTime() / 1E6f);
