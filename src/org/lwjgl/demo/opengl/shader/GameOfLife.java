@@ -289,7 +289,7 @@ public class GameOfLife {
         glUseProgram(renderProgram);
         try (MemoryStack stack = stackPush()) {
             float ar = (float) width / height;
-            proj = Float2x3.makeView(-1.0f * ar, 1.0f * ar, -1, +1).mul(view);
+            proj = Float2x3.makeOrtho(-1.0f * ar, 1.0f * ar, -1, +1).mul(view);
             glUniformMatrix4fv(renderProgramMatUniform, false, proj.storeCM4x4(stack.mallocFloat(16)));
         }
         glBindTexture(GL_TEXTURE_2D, textures[readTexIndex]);
