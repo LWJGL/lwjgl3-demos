@@ -173,7 +173,7 @@ public class NoVerticesGridDemo {
                             .lookAt(0, 1, 2, 0, 0, 0, 0, 1, 0)
                             .rotateY(angle * (float) Math.toRadians(30)); // 30 degrees per second
         // and upload it to the shader
-        glUniformMatrix4fv(transformUniform, false, transform.storeCM(matrixBuffer));
+        glUniformMatrix4fv(transformUniform, false, transform.store(matrixBuffer));
         glUniform2i(sizeUniform, sizeX, sizeY);
 
         glDrawArrays(GL_TRIANGLES, 0, 6 * sizeX * sizeY);

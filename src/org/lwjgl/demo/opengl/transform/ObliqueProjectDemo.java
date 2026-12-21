@@ -143,14 +143,14 @@ public class ObliqueProjectDemo {
             projMatrix = Float4x4.makeOrtho2D(-ex * ar, +ex * ar, -ex, +ex)
                                  .mul(oblique); // <- multiply oblique projection
             glMatrixMode(GL_PROJECTION);
-            glLoadMatrixf(projMatrix.storeCM(fb));
+            glLoadMatrixf(projMatrix.store(fb));
 
             glMatrixMode(GL_MODELVIEW);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             for (int x = -2; x <= 2; x++) {
                 for (int y = -2; y <= 2; y++) {
                     modelMatrix = Float3x4.makeTranslation(x * 2.0f, y * 2.0f, 0);
-                    glLoadMatrixf(modelMatrix.storeCM4x4(fb));
+                    glLoadMatrixf(modelMatrix.store4x4(fb));
                     renderCube();
                 }
             }

@@ -173,7 +173,7 @@ public class InfinitePlaneDemo {
                                      .rotateZ((float) Math.sin(angle*4) * 0.1f)
                                      .translate(0, -4, -z);
 
-            glUniformMatrix4fvARB(matLocation, false, viewProjMatrix.storeCM(fb));
+            glUniformMatrix4fvARB(matLocation, false, viewProjMatrix.store(fb));
             glCallList(grid);
             glfwSwapBuffers(window);
         }

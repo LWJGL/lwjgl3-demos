@@ -150,10 +150,10 @@ public class Raymarch extends Demo {
         view = BGFXDemoUtil.lookAt(new Float3(0.0f, 0.0f, 0.0f), new Float3(0.0f, 0.0f, -15.0f));
         proj = BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f);
 
-        bgfx_set_view_transform(0, view.storeCM4x4(viewBuf), proj.storeCM(projBuf));
+        bgfx_set_view_transform(0, view.store4x4(viewBuf), proj.store(projBuf));
 
         ortho = BGFXDemoUtil.ortho(0.0f, 1280.0f, 720.0f, 0.0f, 0.0f, 100.0f);
-        bgfx_set_view_transform(1, null, ortho.storeCM(orthoBuf));
+        bgfx_set_view_transform(1, null, ortho.store(orthoBuf));
 
         mtx = Float3x4.makeRotationXYZ(time, time * 0.37f, 0.0f);
         Float4x4 mtxInv = mtx.invert().to4x4();
@@ -174,7 +174,7 @@ public class Raymarch extends Demo {
             proj.mul(view)
                 .mul(mtx)
                 .invert()
-                .storeCM(mtxBuf), 1);
+                .store(mtxBuf), 1);
 
         renderScreenSpaceQuad(encoder, 1, program, 0.0f, 0.0f, 1280.0f, 720.0f);
 

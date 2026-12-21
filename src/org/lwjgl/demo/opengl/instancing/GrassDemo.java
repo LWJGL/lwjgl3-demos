@@ -180,7 +180,7 @@ public class GrassDemo {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         // Render ground
         glUseProgram(groundProgram);
-        glUniformMatrix4fv(groundVpMatrixUniform, false, vpMatrix.storeCM(mat4Buffer));
+        glUniformMatrix4fv(groundVpMatrixUniform, false, vpMatrix.store(mat4Buffer));
         ARBVertexArrayObject.glBindVertexArray(groundVao);
         glDrawArrays(GL_TRIANGLES, 0, 6);
         ARBVertexArrayObject.glBindVertexArray(0);
@@ -194,7 +194,7 @@ public class GrassDemo {
         glBindTexture(GL_TEXTURE_2D, grassTex2);
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, grassTex3);
-        glUniformMatrix4fv(grassVpMatrixUniform, false, vpMatrix.storeCM(mat4Buffer));
+        glUniformMatrix4fv(grassVpMatrixUniform, false, vpMatrix.store(mat4Buffer));
         ARBVertexArrayObject.glBindVertexArray(grassVao);
         ARBDrawInstanced.glDrawArraysInstancedARB(GL_TRIANGLES, 0, 6 * NUM_FACES_PER_PATCH, NUM_GRASS_PATCHES);
         ARBVertexArrayObject.glBindVertexArray(0);

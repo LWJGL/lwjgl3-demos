@@ -332,7 +332,7 @@ public class ReadDepthBufferDemo {
         glUseProgram(depthOnlyProgram);
 
         /* Update matrices in shader */
-        glUniformMatrix4fv(viewProjMatrixUniform, false, camera.storeCM(matrixBuffer));
+        glUniformMatrix4fv(viewProjMatrixUniform, false, camera.store(matrixBuffer));
 
         /* Rasterize the boxes into the FBO */
         glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, fbo);
@@ -351,7 +351,7 @@ public class ReadDepthBufferDemo {
         glUseProgram(fullScreenQuadProgram);
 
         /* Set the inverse(proj * view) matrix in the shader */
-        glUniformMatrix4fv(inverseMatrixUniform, false, invCamera.storeCM(matrixBuffer));
+        glUniformMatrix4fv(inverseMatrixUniform, false, invCamera.store(matrixBuffer));
 
         glBindBuffer(GL_ARRAY_BUFFER, fullScreenQuadVbo);
         glEnableVertexAttribArray(0);

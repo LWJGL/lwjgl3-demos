@@ -265,9 +265,9 @@ public class RayMarchingVolumeTexture {
         glBindTexture(GL_TEXTURE_3D, v.tex);
         modelMatrix = Float4x4.makeTranslation(v.x, v.y, v.z).scale(v.w, v.h, v.d);
         mvpMatrix = projMatrix.mul(viewMatrix).mul(modelMatrix);
-        glUniformMatrix4fv(mvpUniform, false, mvpMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(mvpUniform, false, mvpMatrix.store(matrixBuffer));
         invModelMatrix = modelMatrix.invert();
-        glUniformMatrix4fv(invModelUniform, false, invModelMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(invModelUniform, false, invModelMatrix.store(matrixBuffer));
         glUniform3f(sizeUniform, v.w, v.h, v.d);
         glDrawElements(GL_TRIANGLE_STRIP, 14, GL_UNSIGNED_SHORT, 0L);
     }

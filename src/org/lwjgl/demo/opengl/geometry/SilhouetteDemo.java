@@ -219,7 +219,7 @@ public class SilhouetteDemo {
 
     void render() {
         glUseProgram(this.program);
-        glUniformMatrix4fv(viewProjMatrixUniform, false, viewProjMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(viewProjMatrixUniform, false, viewProjMatrix.store(matrixBuffer));
         glDrawElements(GL_TRIANGLES_ADJACENCY_EXT, 6 * 2 * 6, GL_UNSIGNED_INT, 0L);
         glUseProgram(0);
     }

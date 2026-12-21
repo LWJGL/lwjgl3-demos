@@ -623,7 +623,7 @@ public class VoxelLightmapping2 {
         glClearColor(0.42f, 0.53f, 0.69f, 0.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         try (MemoryStack stack = stackPush()) {
-            glUniformMatrix4fv(rasterProgramMvpUniform, false, mvpMat.storeCM(stack.mallocFloat(16)));
+            glUniformMatrix4fv(rasterProgramMvpUniform, false, mvpMat.store(stack.mallocFloat(16)));
             camPos = vMat.origin();
             glUniform3fv(rasterProgramCamPosUniform, camPos.store(stack.mallocFloat(3)));
         }

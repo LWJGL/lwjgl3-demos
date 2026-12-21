@@ -348,12 +348,12 @@ public class BillboardCubemapDemo {
 
         /* Update the background shader */
         glUseProgramObjectARB(backgroundProgram);
-        glUniformMatrix4fvARB(background_invViewProjUniform, false, invViewProjMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fvARB(background_invViewProjUniform, false, invViewProjMatrix.store(matrixBuffer));
         glUniform3fARB(background_cameraPositionUniform, tmp.x(), tmp.y(), tmp.z());
 
         /* Update the black hole shader */
         glUseProgramObjectARB(blackholeProgram);
-        glUniformMatrix4fvARB(blackhole_viewProjUniform, false, viewProjMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fvARB(blackhole_viewProjUniform, false, viewProjMatrix.store(matrixBuffer));
         glUniform3fARB(blackhole_cameraPositionUniform, tmp.x(), tmp.y(), tmp.z());
         glUniform3fARB(blackhole_blackholePositionUniform, blackholePosition.x(), blackholePosition.y(), blackholePosition.z());
         glUniform1fARB(blackhole_blackholeSizeUniform, blackholeSize);

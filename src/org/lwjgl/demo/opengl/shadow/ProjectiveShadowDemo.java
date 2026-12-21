@@ -185,11 +185,11 @@ public class ProjectiveShadowDemo {
 
             glMatrixMode(GL_PROJECTION);
             m = Float4x4.makePerspective((float) Math.toRadians(30.0f), (float) width / height, 0.01f, 100.0f);
-            glLoadMatrixf(m.storeCM(fb));
+            glLoadMatrixf(m.store(fb));
 
             glMatrixMode(GL_MODELVIEW);
             m = Float4x4.makeLookAt(1.0f, 6.0f, 12.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f).rotateY(angle / 5.0f);
-            glLoadMatrixf(m.storeCM(fb));
+            glLoadMatrixf(m.store(fb));
 
             // always write stencil = 1
             glStencilFunc(GL_ALWAYS, 1, 1);
@@ -198,17 +198,17 @@ public class ProjectiveShadowDemo {
             renderCube(false);
 
             // Render the plane on which to project the shadow
-            glLoadMatrixf(m.mul(planeTransform).storeCM(fb));
+            glLoadMatrixf(m.mul(planeTransform).store(fb));
             renderPlane();
 
             // Render light bulb
             m2 = Float4x4.makeRotationY(angle).translate(0, 0.8f, 2);
             lightPos = m2.mul(new Float4(0, 0, 0, 1));
-            glLoadMatrixf(m.mul(m2).storeCM(fb));
+            glLoadMatrixf(m.mul(m2).store(fb));
             renderLight();
 
             // Render projected shadow of the cube
-            glLoadMatrixf(m.shadow(lightPos, planeTransform).storeCM(fb));
+            glLoadMatrixf(m.shadow(lightPos, planeTransform).store(fb));
             // Draw only on the stenciled area
             glStencilFunc(GL_EQUAL, 1, 1);
             glEnable(GL_POLYGON_OFFSET_FILL);

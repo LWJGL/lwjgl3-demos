@@ -152,7 +152,7 @@ public class LwjglDemoLH {
             // when computing the aspect ratio!
             projMatrix = Float4x4.makePerspective((float) Math.toRadians(40), (float) width / height, 0.01f, 100.0f, Handedness.LEFT_HANDED);
             glMatrixMode(GL_PROJECTION);
-            glLoadMatrixf(projMatrix.storeCM(fb));
+            glLoadMatrixf(projMatrix.store(fb));
 
             // Build a model-view matrix which first rotates the cube
             // about the Y-axis and then lets a "camera" look at that
@@ -161,7 +161,7 @@ public class LwjglDemoLH {
                     // rotate 90 degrees per second
                     .rotateY(angle * (float) Math.toRadians(90));
             glMatrixMode(GL_MODELVIEW);
-            glLoadMatrixf(viewMatrix.storeCM4x4(fb));
+            glLoadMatrixf(viewMatrix.store4x4(fb));
 
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 

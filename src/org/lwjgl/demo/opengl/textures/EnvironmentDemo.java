@@ -224,7 +224,7 @@ public class EnvironmentDemo {
         projMatrix = Float4x4.makePerspective((float) Math.toRadians(fov), (float) width / height, 0.01f, 100.0f);
         viewMatrix = Float3x4.makeRotationX(rotX).rotateY(rotY);
         invViewProjMatrix = projMatrix.invertPerspectiveView(viewMatrix);
-        glUniformMatrix4fvARB(invViewProjUniform, false, invViewProjMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fvARB(invViewProjUniform, false, invViewProjMatrix.store(matrixBuffer));
     }
 
     static void render() {

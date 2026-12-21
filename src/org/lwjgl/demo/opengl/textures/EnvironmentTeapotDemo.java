@@ -278,9 +278,9 @@ public class EnvironmentTeapotDemo {
         viewProjMatrix = projectionMatrix.mul(viewMatrix);
         invViewProjMatrix = viewProjMatrix.invert();
         glUseProgramObjectARB(environmentProgram);
-        glUniformMatrix4fvARB(invViewProjUniform, false, invViewProjMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fvARB(invViewProjUniform, false, invViewProjMatrix.store(matrixBuffer));
         glUseProgramObjectARB(teapotProgram);
-        glUniformMatrix4fvARB(viewProjUniform, false, viewProjMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fvARB(viewProjUniform, false, viewProjMatrix.store(matrixBuffer));
         glUniform3fARB(cameraPositionUniform, cameraPosition.x(), cameraPosition.y(), cameraPosition.z());
     }
 

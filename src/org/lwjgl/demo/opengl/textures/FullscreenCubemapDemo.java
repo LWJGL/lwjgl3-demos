@@ -262,7 +262,7 @@ public class FullscreenCubemapDemo {
                              .rotateY(rot).rotateX(rot*0.23f).rotateZ(rot*-0.562f);
         tmp = viewMatrix.origin();
         invViewProjMatrix = projMatrix.invertPerspectiveView(viewMatrix);
-        invViewProjMatrix.storeCM(matrixBuffer);
+        invViewProjMatrix.store(matrixBuffer);
         glUniformMatrix4fvARB(invViewProjUniform, false, matrixBuffer);
         glUniform3fARB(cameraPositionUniform, tmp.x(), tmp.y(), tmp.z());
         long thisTime = System.nanoTime();

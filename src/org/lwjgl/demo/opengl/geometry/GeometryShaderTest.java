@@ -248,8 +248,8 @@ public class GeometryShaderTest {
     void render() {
         glUseProgram(this.program);
 
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
-        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.store4x4(matrixBuffer));
+        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.store(matrixBuffer));
         glUniform2f(viewportSizeUniform, width, height);
 
         glBindVertexArray(vao);

@@ -356,7 +356,7 @@ public class Omni2dShadow {
     void renderShadowMap() {
         glUseProgram(shadowProgram);
         /* Set VP matrix of the "light cameras" */
-        glUniformMatrix4fv(shadowProgramProjectionUniform, false, lightProjection.storeCM(matrixBuffer));
+        glUniformMatrix4fv(shadowProgramProjectionUniform, false, lightProjection.store(matrixBuffer));
         glUniform3f(shadowProgramLightPositionUniform, lightPosition.x(), lightPosition.y(), lightPosition.z());
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glViewport(0, 0, shadowMapWidth, 1);
@@ -375,9 +375,9 @@ public class Omni2dShadow {
     void renderNormal() {
         glUseProgram(normalProgram);
         /* Set VP matrix of camera */
-        glUniformMatrix4fv(normalProgramViewProjectionUniform, false, camera.storeCM(matrixBuffer));
+        glUniformMatrix4fv(normalProgramViewProjectionUniform, false, camera.store(matrixBuffer));
         /* Set Bias*P matrix that was used when doing the light-render */
-        glUniformMatrix4fv(normalProgramLightProjectionUniform, false, lightTexProjection.storeCM(matrixBuffer));
+        glUniformMatrix4fv(normalProgramLightProjectionUniform, false, lightTexProjection.store(matrixBuffer));
         /* Light position for lighting computation */
         glUniform3f(normalProgramLightPositionUniform, lightPosition.x(), lightPosition.y(), lightPosition.z());
         glViewport(0, 0, width, height);

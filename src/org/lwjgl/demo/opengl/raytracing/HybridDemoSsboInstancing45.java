@@ -578,12 +578,12 @@ public class HybridDemoSsboInstancing45 {
     }
 
     private static void putMatrix(Float3x4 value, FloatBuffer fb) {
-        value.storeCM4x4(fb);
+        value.store4x4(fb);
         fb.position(fb.position() + 16);
     }
 
     private static void putMatrix(Float4x4 value, FloatBuffer fb) {
-        value.storeCM(fb);
+        value.store(fb);
         fb.position(fb.position() + 16);
     }
 

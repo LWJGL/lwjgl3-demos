@@ -212,7 +212,7 @@ public class NoVerticesProjectedGridDemo {
             glUniform4f(intersectionsUniform+i, isect.x(), isect.y(), isect.z(), isect.w());
         }
         // upload matrices to the shader
-        glUniformMatrix4fv(transformUniform, false, viewproj.storeCM(matrixBuffer));
+        glUniformMatrix4fv(transformUniform, false, viewproj.store(matrixBuffer));
         glUniform1f(timeUniform, alpha);
         glUniform2i(sizeUniform, sizeX, sizeY);
 

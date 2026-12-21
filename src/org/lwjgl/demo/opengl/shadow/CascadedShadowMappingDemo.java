@@ -369,7 +369,7 @@ public class CascadedShadowMappingDemo {
         for (int i = 0; i < NUM_CASCADES; i++) {
             glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, depthArray, 0, i);
             glClear(GL_DEPTH_BUFFER_BIT);
-            glUniformMatrix4fv(dpViewProj, false, lightViewProj[i].storeCM(matrixBuffer));
+            glUniformMatrix4fv(dpViewProj, false, lightViewProj[i].store(matrixBuffer));
             glDrawArrays(GL_TRIANGLES, 0, sceneVertexCount);
         }
         glBindVertexArray(0);
@@ -383,8 +383,8 @@ public class CascadedShadowMappingDemo {
         glViewport(0, 0, width, height);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glUseProgram(shadeProgram);
-        glUniformMatrix4fv(spViewProj, false, camViewProj.storeCM(matrixBuffer));
-        glUniformMatrix4fv(spView, false, viewMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(spViewProj, false, camViewProj.store(matrixBuffer));
+        glUniformMatrix4fv(spView, false, viewMatrix.store(matrixBuffer));
         try (MemoryStack s = stackPush()) {
             FloatBuffer mats = s.mallocFloat(16 * NUM_CASCADES);
             for (int i = 0; i < NUM_CASCADES; i++)

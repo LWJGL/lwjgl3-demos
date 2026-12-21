@@ -345,9 +345,9 @@ public class EdgeShaderDemo20 {
         glEnable(GL_DEPTH_TEST);
         glUseProgram(this.normalProgram);
 
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
-        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
-        glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.store4x4(matrixBuffer));
+        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.store(matrixBuffer));
+        glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.store(matrixBuffer));
 
         glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, fbo);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);

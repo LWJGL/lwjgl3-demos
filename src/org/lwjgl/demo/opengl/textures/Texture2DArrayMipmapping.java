@@ -226,7 +226,7 @@ public class Texture2DArrayMipmapping {
     private void render() {
         glUseProgram(this.program);
 
-        glUniformMatrix4fv(viewProjMatrixUniform, false, viewProjMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(viewProjMatrixUniform, false, viewProjMatrix.store(matrixBuffer));
 
         glBindVertexArray(vao);
         glBindTexture(GL_TEXTURE_2D_ARRAY, tex);

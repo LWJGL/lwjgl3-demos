@@ -189,7 +189,7 @@ public class SimpleTexturedSphere {
     void render() {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glUseProgram(sphereProgram);
-        glUniformMatrix4fv(sphereProgram_matrixUniform, false, m.storeCM(matrixBuffer));
+        glUniformMatrix4fv(sphereProgram_matrixUniform, false, m.store(matrixBuffer));
         glBindVertexArray(vao);
         glDrawElements(GL_TRIANGLES, (rings - 1) * (sectors - 1) * 6, GL_UNSIGNED_INT, 0L);
         glBindVertexArray(0);

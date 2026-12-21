@@ -178,14 +178,14 @@ public class Planet {
             cloudDirTransform = planetTransform.invert().mul(cloudTransform);
 
             try (MemoryStack stack = stackPush()) {
-                glUniformMatrix4fv(viewProjUniform, false, viewProj.storeCM(stack.mallocFloat(16)));
+                glUniformMatrix4fv(viewProjUniform, false, viewProj.store(stack.mallocFloat(16)));
             }
 
             // Render planet
             glEnable(GL_CULL_FACE);
             glUniform1i(cloudsUniform, 0);
             try (MemoryStack stack = stackPush()) {
-                glUniformMatrix4fv(transformUniform, false, planetTransform.storeCM4x4(stack.mallocFloat(16)));
+                glUniformMatrix4fv(transformUniform, false, planetTransform.store4x4(stack.mallocFloat(16)));
             }
             glDrawElements(GL_TRIANGLES, numIndices, GL_UNSIGNED_INT, 0L);
 
@@ -193,8 +193,8 @@ public class Planet {
             glDisable(GL_CULL_FACE);
             glUniform1i(cloudsUniform, 1);
             try (MemoryStack stack = stackPush()) {
-                glUniformMatrix4fv(transformUniform, false, cloudTransform.storeCM4x4(stack.mallocFloat(16)));
-                glUniformMatrix4fv(transformDirUniform, false, cloudDirTransform.storeCM4x4(stack.mallocFloat(16)));
+                glUniformMatrix4fv(transformUniform, false, cloudTransform.store4x4(stack.mallocFloat(16)));
+                glUniformMatrix4fv(transformDirUniform, false, cloudDirTransform.store4x4(stack.mallocFloat(16)));
             }
             glDrawElements(GL_TRIANGLES, numIndices, GL_UNSIGNED_INT, 0L);
             glfwSwapBuffers(window);

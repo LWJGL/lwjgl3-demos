@@ -496,8 +496,8 @@ public class HybridDemo {
         glUseProgram(rasterProgram);
 
         /* Update matrices in shader */
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
-        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.store4x4(matrixBuffer));
+        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.store(matrixBuffer));
 
         /* Rasterize the boxes into the FBO */
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);

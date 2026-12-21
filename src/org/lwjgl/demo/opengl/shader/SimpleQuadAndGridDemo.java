@@ -193,7 +193,7 @@ public class SimpleQuadAndGridDemo {
                                              0.0f, 1.0f, 0.0f);
             // Upload the matrix stored in the FloatBuffer to the
             // shader uniform.
-            glUniformMatrix4fv(matLocation, false, viewProjMatrix.storeCM(fb));
+            glUniformMatrix4fv(matLocation, false, viewProjMatrix.store(fb));
             // Render the grid without rotating
             glUniform3f(colorLocation, 0.3f, 0.3f, 0.3f);
             renderGrid();
@@ -204,7 +204,7 @@ public class SimpleQuadAndGridDemo {
             viewProjMatrix = viewProjMatrix.translate(0.0f, 0.5f, 0.0f)
                                            .rotateQuat(q);
             // Upload the matrix
-            glUniformMatrix4fv(matLocation, false, viewProjMatrix.storeCM(fb));
+            glUniformMatrix4fv(matLocation, false, viewProjMatrix.store(fb));
 
             // Render solid cube with outlines
             glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);

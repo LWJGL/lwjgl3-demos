@@ -1218,7 +1218,7 @@ public class InstancedSpheresDemo {
             throw new AssertionError("Failed to map UBO memory: " + translateVulkanResult(err));
         }
         ByteBuffer matrixBuffer = memByteBuffer(data, (int) ubo.range);
-        viewProj.storeCM(matrixBuffer);
+        viewProj.store(matrixBuffer);
         for (int i = 0; i < spheres.length; i++) {
             spheres[i].storeCMAbsolute(16*4*(i+1), matrixBuffer);
         }

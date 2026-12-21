@@ -83,7 +83,7 @@ public class InfiniteDraggablePlaneDemo {
             glViewport(0, 0, width, height);
             glClear(GL_COLOR_BUFFER_BIT);
             try (MemoryStack stack = stackPush()) {
-                glUniformMatrix4fvARB(matLocation, false, updateMatrices().storeCM(stack.mallocFloat(16)));
+                glUniformMatrix4fvARB(matLocation, false, updateMatrices().store(stack.mallocFloat(16)));
             }
             glCallList(grid);
             glfwSwapBuffers(window);

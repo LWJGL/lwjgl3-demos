@@ -493,7 +493,7 @@ public class AlphaGrass {
         dir = invViewProjMatrix.transformProject(1, 1, -1).sub(cameraPosition);
         glUniform3f(camUniform + 4, (float) dir.x(), (float) dir.y(), (float) dir.z());
         try (MemoryStack frame = MemoryStack.stackPush()) {
-            glUniformMatrix4fv(prevVPUniform, false, prevViewProjMatrix.storeCM(frame.mallocFloat(16)));
+            glUniformMatrix4fv(prevVPUniform, false, prevViewProjMatrix.store(frame.mallocFloat(16)));
         }
         glBindImageTexture(0, pttex, 0, false, 0, GL_WRITE_ONLY, GL_RGBA8);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, nodesSsbo);

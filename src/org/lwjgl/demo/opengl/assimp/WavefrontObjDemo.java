@@ -285,11 +285,11 @@ public class WavefrontObjDemo {
             glBindBufferARB(GL_ARRAY_BUFFER_ARB, mesh.normalArrayBuffer);
             glVertexAttribPointerARB(normalAttribute, 3, GL_FLOAT, false, 0, 0);
 
-            glUniformMatrix4fvARB(modelMatrixUniform, false, modelMatrix.storeCM4x4(modelMatrixBuffer));
+            glUniformMatrix4fvARB(modelMatrixUniform, false, modelMatrix.store4x4(modelMatrixBuffer));
             glUniformMatrix4fvARB(viewProjectionMatrixUniform, false,
-                    viewProjectionMatrix.storeCM(viewProjectionMatrixBuffer));
+                    viewProjectionMatrix.store(viewProjectionMatrixBuffer));
             normalMatrix = new Float3x3(modelMatrix).invert().transpose();
-            glUniformMatrix3fvARB(normalMatrixUniform, false, normalMatrix.storeCM(normalMatrixBuffer));
+            glUniformMatrix3fvARB(normalMatrixUniform, false, normalMatrix.store(normalMatrixBuffer));
             glUniform3fvARB(lightPositionUniform, lightPosition.store(lightPositionBuffer));
             glUniform3fvARB(viewPositionUniform, viewPosition.store(viewPositionBuffer));
 

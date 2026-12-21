@@ -85,7 +85,7 @@ public class OrientedQuads {
       glViewport(0, 0, width, height);
       projMatrix = Float4x4.makePerspective((float) Math.toRadians(40), (float) width / height, 0.01f, 100.0f);
       glMatrixMode(GL_PROJECTION);
-      glLoadMatrixf(projMatrix.storeCM(fb));
+      glLoadMatrixf(projMatrix.store(fb));
 
       Float3 cameraPosition = new Float3(0, 6, 10);
       viewMatrix = Float3x4.makeLookAt(
@@ -122,7 +122,7 @@ public class OrientedQuads {
           // instead of rotateZ, we can also do: .mapYnXZ()
            */
           modelViewMatrix = viewMatrix.mul(modelMatrix);
-          glLoadMatrixf(modelViewMatrix.storeCM4x4(fb));
+          glLoadMatrixf(modelViewMatrix.store4x4(fb));
           renderQuad();
         }
       }

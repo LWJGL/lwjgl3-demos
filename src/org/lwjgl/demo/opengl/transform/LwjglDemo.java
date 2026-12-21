@@ -154,7 +154,7 @@ public class LwjglDemo {
             // when computing the aspect ratio!
             projMatrix = Float4x4.makePerspective((float) Math.toRadians(40), (float) width / height, 0.01f, 100.0f);
             glMatrixMode(GL_PROJECTION);
-            glLoadMatrixf(projMatrix.storeCM(fb));
+            glLoadMatrixf(projMatrix.store(fb));
 
             // Set lookat view matrix
             viewMatrix = Float3x4.makeLookAt(0.0f, 4.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f);
@@ -166,7 +166,7 @@ public class LwjglDemo {
                 for (int z = -2; z <= 2; z++) {
                     modelMatrix = Float3x4.makeTranslation(x * 2.0f, 0, z * 2.0f).rotateY(angle * (float) Math.toRadians(90));
                     modelViewMatrix = viewMatrix.mul(modelMatrix);
-                    glLoadMatrixf(modelViewMatrix.storeCM4x4(fb));
+                    glLoadMatrixf(modelViewMatrix.store4x4(fb));
                     renderCube();
                 }
             }

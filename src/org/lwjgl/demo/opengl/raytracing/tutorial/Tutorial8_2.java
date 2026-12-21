@@ -453,9 +453,9 @@ public class Tutorial8_2 {
         glDepthMask(true);
         glUseProgram(rasterAndTraceProgram);
         glUniform3f(cameraPositionUniform, cameraPosition.x(), cameraPosition.y(), cameraPosition.z());
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix[curr].storeCM(matrixBuffer));
-        glUniformMatrix4fv(viewMatrixUniform + 1, false, viewMatrix[prev].storeCM(matrixBuffer));
-        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix[curr].store(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform + 1, false, viewMatrix[prev].store(matrixBuffer));
+        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.store(matrixBuffer));
         glUniform1f(timeUniform, elapsedSeconds);
         glUniform1i(numBoxesUniform, boxes.size());
         glBindBufferRange(GL_UNIFORM_BUFFER, boxesUboIndex, ubo, 0L, boxes.size() * (4 + 4) * 4);

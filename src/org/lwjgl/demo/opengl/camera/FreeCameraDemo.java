@@ -107,7 +107,7 @@ public class FreeCameraDemo {
             float dt = (thisTime - lastTime) * 1E-9f;
             lastTime = thisTime;
             try (MemoryStack stack = stackPush()) {
-                glUniformMatrix4fvARB(gridProgramMatLocation, false, updateMatrices(dt).storeCM(stack.mallocFloat(16)));
+                glUniformMatrix4fvARB(gridProgramMatLocation, false, updateMatrices(dt).store(stack.mallocFloat(16)));
             }
             glCallList(grid);
             glfwSwapBuffers(window);

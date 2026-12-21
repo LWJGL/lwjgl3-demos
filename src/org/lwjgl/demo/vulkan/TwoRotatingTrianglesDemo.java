@@ -1189,7 +1189,7 @@ public class TwoRotatingTrianglesDemo {
             throw new AssertionError("Failed to map UBO memory: " + translateVulkanResult(err));
         }
         ByteBuffer matrixBuffer = memByteBuffer(data, 16 * 4);
-        m.storeCM(matrixBuffer);
+        m.store(matrixBuffer);
         vkUnmapMemory(device, ubo.memory);
     }
 

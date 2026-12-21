@@ -167,7 +167,7 @@ public class NoVerticesPolygonDemo {
                             .rotateZ(angle) // rotate 0.1 radians/sec.
                             .scale(0.5f); // make everything a bit smaller
         // and upload it to the shader
-        glUniformMatrix3fv(transformUniform, false, transform.storeCM(matrixBuffer));
+        glUniformMatrix3fv(transformUniform, false, transform.store(matrixBuffer));
         glUniform1i(countUniform, count);
 
         glDrawArrays(GL_TRIANGLE_FAN, 0, 2 + count);

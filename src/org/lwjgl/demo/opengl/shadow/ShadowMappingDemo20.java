@@ -300,7 +300,7 @@ public class ShadowMappingDemo20 {
         glUseProgram(shadowProgram);
 
         /* Set MVP matrix of the "light camera" */
-        glUniformMatrix4fv(shadowProgramVPUniform, false, light.storeCM(matrixBuffer));
+        glUniformMatrix4fv(shadowProgramVPUniform, false, light.store(matrixBuffer));
 
         glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, fbo);
         glViewport(0, 0, shadowMapSize, shadowMapSize);
@@ -320,11 +320,11 @@ public class ShadowMappingDemo20 {
         glUseProgram(normalProgram);
 
         /* Set MVP matrix of camera */
-        glUniformMatrix4fv(normalProgramVPUniform, false, camera.storeCM(matrixBuffer));
+        glUniformMatrix4fv(normalProgramVPUniform, false, camera.store(matrixBuffer));
         /* Set MVP matrix that was used when doing the light-render */
-        glUniformMatrix4fv(normalProgramLVPUniform, false, light.storeCM(matrixBuffer));
+        glUniformMatrix4fv(normalProgramLVPUniform, false, light.store(matrixBuffer));
         /* The bias-matrix used to convert to NDC coordinates */
-        glUniformMatrix4fv(normalProgramBiasUniform, false, biasMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(normalProgramBiasUniform, false, biasMatrix.store(matrixBuffer));
         /* Light position and lookat for normal lambertian computation */
         glUniform3f(normalProgramLightPosition, lightPosition.x(), lightPosition.y(), lightPosition.z());
         glUniform3f(normalProgramLightLookAt, lightLookAt.x(), lightLookAt.y(), lightLookAt.z());

@@ -280,7 +280,7 @@ public class Bump extends Demo {
         view = BGFXDemoUtil.lookAt(new Float3(0.0f, 0.0f, 0.0f), eye);
         proj = BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f);
 
-        bgfx_set_view_transform(0, view.storeCM4x4(viewBuf), proj.storeCM(projBuf));
+        bgfx_set_view_transform(0, view.store4x4(viewBuf), proj.store(projBuf));
 
         bgfx_set_view_rect(0, 0, 0, getWindowWidth(), getWindowHeight());
 
@@ -320,7 +320,7 @@ public class Bump extends Demo {
                 for (int xx = 0; xx < 3; ++xx) {
                     Float3x4.makeRotationXYZ(time * 0.023f + xx * 0.21f, time * 0.03f + yy * 0.37f, 0.0f)
                        .withTranslation(-3.0f + xx * 3.0f, -3.0f + yy * 3.0f, 0.0f)
-                       .storeCM4x4(data);
+                       .store4x4(data);
                     data.position(data.position() + instanceStride);
                 }
 
@@ -353,7 +353,7 @@ public class Bump extends Demo {
                     bgfx_encoder_set_transform(encoder, 
                             Float3x4.makeRotationXYZ(time * 0.023f + xx * 0.21f, time * 0.03f + yy * 0.37f, 0.0f)
                                .withTranslation(-3.0f + xx * 3.0f, -3.0f + yy * 3.0f, 0.0f)
-                               .storeCM4x4(mtxBuf));
+                               .store4x4(mtxBuf));
 
                     // Set vertex and index buffer.
                     bgfx_encoder_set_vertex_buffer(encoder, 0, vbh, 0, 24);

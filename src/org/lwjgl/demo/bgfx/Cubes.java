@@ -102,7 +102,7 @@ public class Cubes extends Demo {
         view = BGFXDemoUtil.lookAt(new Float3(0.0f, 0.0f, 0.0f), new Float3(0.0f, 0.0f, -35.0f));
         proj = BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f);
 
-        bgfx_set_view_transform(0, view.storeCM4x4(viewBuf), proj.storeCM(projBuf));
+        bgfx_set_view_transform(0, view.store4x4(viewBuf), proj.store(projBuf));
 
         long encoder = bgfx_encoder_begin(false);
         for (int yy = 0; yy < 11; ++yy) {
@@ -116,7 +116,7 @@ public class Cubes extends Demo {
                               time + xx * 0.21f,
                               time + yy * 0.37f,
                               0.0f)
-                         .storeCM4x4(modelBuf));
+                         .store4x4(modelBuf));
 
                 bgfx_encoder_set_vertex_buffer(encoder, 0, vbh, 0, 8);
                 bgfx_encoder_set_index_buffer(encoder, ibh, 0, 36);

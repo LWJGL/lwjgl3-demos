@@ -476,8 +476,8 @@ public class TransformFeedbackDemo {
         glUseProgram(feedbackProgram);
 
         /* Upload model-independent matrices */
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
-        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.store4x4(matrixBuffer));
+        glUniformMatrix4fv(projectionMatrixUniform, false, projMatrix.store(matrixBuffer));
 
         /* Bind buffer into which to transform the vertices */
         glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, this.ssbo);
@@ -490,8 +490,8 @@ public class TransformFeedbackDemo {
             modelViewMatrix = viewMatrix.mul(modelMatrix);
             normalMatrix = modelViewMatrix.normal();
             /* Update matrices in shader */
-            glUniformMatrix4fv(modelMatrixUniform, false, modelMatrix.storeCM4x4(matrixBuffer));
-            glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.storeCM(matrixBuffer));
+            glUniformMatrix4fv(modelMatrixUniform, false, modelMatrix.store4x4(matrixBuffer));
+            glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.store(matrixBuffer));
             glDrawArrays(GL_TRIANGLES, 0, mesh.numVertices);
         }
         /* Draw second sphere orbiting the first. The second sphere also periodically scales along the Y axis */
@@ -504,8 +504,8 @@ public class TransformFeedbackDemo {
             modelViewMatrix = viewMatrix.mul(modelMatrix);
             normalMatrix = modelViewMatrix.normal();
             /* Update matrices in shader */
-            glUniformMatrix4fv(modelMatrixUniform, false, modelMatrix.storeCM4x4(matrixBuffer));
-            glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.storeCM(matrixBuffer));
+            glUniformMatrix4fv(modelMatrixUniform, false, modelMatrix.store4x4(matrixBuffer));
+            glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.store(matrixBuffer));
             glDrawArrays(GL_TRIANGLES, 0, mesh.numVertices);
         }
         glBindVertexArray(0);

@@ -159,7 +159,7 @@ public class ImmediateModeDemo {
                             .rotateZ(angle * (float) Math.toRadians(45)) // rotate 45 degrees per second
                             .scale(0.5f); // make everything a bit smaller
         // and upload it to the shader
-        glUniformMatrix3fv(transformUniform, false, transform.storeCM(matrixBuffer));
+        glUniformMatrix3fv(transformUniform, false, transform.store(matrixBuffer));
 
         // draw some quad
         glBegin(GL_QUADS);

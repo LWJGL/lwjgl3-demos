@@ -198,7 +198,7 @@ public class NoVerticesBSplineDemo {
                                     0, 1, 0)
                             .rotateY(angle * (float) Math.toRadians(180)); // 180 degrees per second
         // and upload it to the shader
-        glUniformMatrix4fv(transformUniform, false, transform.storeCM(matrixBuffer));
+        glUniformMatrix4fv(transformUniform, false, transform.store(matrixBuffer));
         glUniform1i(lodUniform, lod);
         glUniform1i(numPointsUniform, numPoints);
 

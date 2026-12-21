@@ -819,8 +819,8 @@ public class Tutorial7 {
      */
     private void rasterize() {
         glUseProgram(rasterProgram);
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
-        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.store4x4(matrixBuffer));
+        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.store(matrixBuffer));
         glBindFramebuffer(GL_FRAMEBUFFER, rasterFBO);
         glEnable(GL_DEPTH_TEST);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);

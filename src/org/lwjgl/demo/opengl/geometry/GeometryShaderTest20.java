@@ -246,8 +246,8 @@ public class GeometryShaderTest20 {
     void render() {
         glUseProgram(this.program);
 
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
-        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.store4x4(matrixBuffer));
+        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.store(matrixBuffer));
         glUniform2f(viewportSizeUniform, width, height);
 
         glDrawArrays(GL_TRIANGLES, 0, 3 * 2 * 6);

@@ -4,6 +4,7 @@
  */
 package org.lwjgl.demo.opengl.raytracing;
 
+import org.joml2.Joml;
 import org.lwjgl.demo.opengl.util.DemoUtils;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.GL;

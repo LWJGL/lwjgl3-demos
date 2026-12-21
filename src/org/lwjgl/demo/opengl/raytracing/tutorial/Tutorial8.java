@@ -814,9 +814,9 @@ public class Tutorial8 {
         glColorMask(false, false, false, false);
         glUseProgram(rasterDepthProgram);
         glUniformMatrix4fv(depthViewMatrixUniform, false,
-                viewMatrix[curr].storeCM(matrixBuffer));
+                viewMatrix[curr].store(matrixBuffer));
         glUniformMatrix4fv(depthProjMatrixUniform, false,
-                projMatrix.storeCM(matrixBuffer));
+                projMatrix.store(matrixBuffer));
         glViewport(0, 0, windowWidth / fbSizeScale, windowHeight / fbSizeScale);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glDrawBuffer(GL_NONE);
@@ -841,11 +841,11 @@ public class Tutorial8 {
         glUniform3f(cameraPositionUniform, cameraPosition.x(), cameraPosition.y(),
                 cameraPosition.z());
         glUniformMatrix4fv(viewMatrixUniform, false,
-                viewMatrix[curr].storeCM(matrixBuffer));
+                viewMatrix[curr].store(matrixBuffer));
         glUniformMatrix4fv(viewMatrixUniform + 1, false,
-                viewMatrix[prev].storeCM(matrixBuffer));
+                viewMatrix[prev].store(matrixBuffer));
         glUniformMatrix4fv(projectionMatrixUniform, false,
-                projMatrix.storeCM(matrixBuffer));
+                projMatrix.store(matrixBuffer));
         glBindSampler(0, linearSampler);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, colorTextures[prev]);

@@ -325,9 +325,9 @@ public class DepthEdgeShaderDemo20 {
         glEnable(GL_DEPTH_TEST);
         glUseProgram(this.normalProgram);
 
-        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.storeCM4x4(matrixBuffer));
-        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.storeCM(matrixBuffer));
-        glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(viewMatrixUniform, false, viewMatrix.store4x4(matrixBuffer));
+        glUniformMatrix4fv(projMatrixUniform, false, projMatrix.store(matrixBuffer));
+        glUniformMatrix3fv(normalMatrixUniform, false, normalMatrix.store(matrixBuffer));
 
         glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, fbo);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -356,7 +356,7 @@ public class DepthEdgeShaderDemo20 {
 
         glClear(GL_COLOR_BUFFER_BIT);
 
-        glUniformMatrix4fv(inverseMatrixUniform, false, invMatrix.storeCM(matrixBuffer));
+        glUniformMatrix4fv(inverseMatrixUniform, false, invMatrix.store(matrixBuffer));
         glUniform1f(invWidthUniform, 1.0f / width);
         glUniform1f(invHeightUniform, 1.0f / height);
         glUniform1i(normalTexUniform, 0);

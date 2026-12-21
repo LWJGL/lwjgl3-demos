@@ -105,11 +105,11 @@ public class ArcballCameraDemo {
                 glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
                 // draw cube
                 glUseProgramObjectARB(0);
-                glLoadMatrixf(updateMatrices(true).storeCM(stack.mallocFloat(16)));
+                glLoadMatrixf(updateMatrices(true).store(stack.mallocFloat(16)));
                 glCallList(cube);
                 // draw grid
                 glUseProgramObjectARB(gridProgram);
-                glUniformMatrix4fvARB(gridProgramMatLocation, false, updateMatrices(false).storeCM(stack.mallocFloat(16)));
+                glUniformMatrix4fvARB(gridProgramMatLocation, false, updateMatrices(false).store(stack.mallocFloat(16)));
                 glCallList(grid);
                 glfwSwapBuffers(window);
             }
