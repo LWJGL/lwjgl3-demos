@@ -490,8 +490,8 @@ public class Metaballs extends Demo {
             double freq = glfwGetTimerFrequency();
             double toMs = 1000.0 / freq;
 
-            bgfx_dbg_text_printf(0, 1, 0x4f, "bgfx/examples/02-metaball");
-            bgfx_dbg_text_printf(0, 2, 0x6f, "Description: Rendering with transient buffers and embedding shaders.");
+            BGFXDemoUtil.debugText(0, 1, 0x4f, "bgfx/examples/02-metaball");
+            BGFXDemoUtil.debugText(0, 2, 0x6f, "Description: Rendering with transient buffers and embedding shaders.");
 
             Float3 eye = new Float3(0.0f, 0.0f, -50.0f);
 
@@ -499,8 +499,6 @@ public class Metaballs extends Demo {
             proj = BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f);
 
             bgfx_set_view_transform(0, view.store4x4(viewBuf), proj.store(projBuf));
-
-            bgfx_set_view_rect(0, 0, 0, getWindowWidth(), getWindowHeight());
 
             // Stats.
             int numVertices = 0;
@@ -644,11 +642,11 @@ public class Metaballs extends Demo {
             bgfx_encoder_end(encoder);
 
             // Display stats.
-            bgfx_dbg_text_printf(1, 4, 0x0f, String.format("Num vertices: %5d (%6.4f percent)", numVertices, (float) numVertices / maxVertices * 100));
-            bgfx_dbg_text_printf(1, 5, 0x0f, String.format("      Update: % 7.3f[ms]", profUpdate * toMs));
-            bgfx_dbg_text_printf(1, 6, 0x0f, String.format("Calc normals: % 7.3f[ms]", profNormal * toMs));
-            bgfx_dbg_text_printf(1, 7, 0x0f, String.format(" Triangulate: % 7.3f[ms]", profTriangulate * toMs));
-            bgfx_dbg_text_printf(1, 8, 0x0f, String.format("       Frame: % 7.3f[ms]", frameTime));
+            BGFXDemoUtil.debugText(1, 4, 0x0f, String.format("Num vertices: %5d (%6.4f percent)", numVertices, (float) numVertices / maxVertices * 100));
+            BGFXDemoUtil.debugText(1, 5, 0x0f, String.format("      Update: % 7.3f[ms]", profUpdate * toMs));
+            BGFXDemoUtil.debugText(1, 6, 0x0f, String.format("Calc normals: % 7.3f[ms]", profNormal * toMs));
+            BGFXDemoUtil.debugText(1, 7, 0x0f, String.format(" Triangulate: % 7.3f[ms]", profTriangulate * toMs));
+            BGFXDemoUtil.debugText(1, 8, 0x0f, String.format("       Frame: % 7.3f[ms]", frameTime));
         }
     }
 

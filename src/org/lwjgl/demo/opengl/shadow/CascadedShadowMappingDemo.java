@@ -4,11 +4,11 @@
  */
 package org.lwjgl.demo.opengl.shadow;
 
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL32C.*;
 import static org.lwjgl.system.MemoryStack.stackPush;
 import static org.lwjgl.system.MemoryUtil.NULL;
-import static org.lwjgl.system.MemoryUtil.memAddress;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -95,12 +95,6 @@ public class CascadedShadowMappingDemo {
     private final FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     private GLCapabilities caps;
-    private GLFWErrorCallback errCallback;
-    private GLFWKeyCallback keyCallback;
-    private GLFWFramebufferSizeCallback fbCallback;
-    private GLFWCursorPosCallback cpCallback;
-    private GLFWMouseButtonCallback mbCallback;
-    private GLFWScrollCallback sCallback;
     private Callback debugProc;
 
     private void init() throws IOException {
@@ -109,7 +103,7 @@ public class CascadedShadowMappingDemo {
             biasLightViewProj[i] = new Float4x4();
         }
 
-        glfwSetErrorCallback(errCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         if (!glfwInit())
             throw new IllegalStateException("Unable to initialize GLFW");
 
@@ -127,7 +121,7 @@ public class CascadedShadowMappingDemo {
 
         printControls();
 
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (action != GLFW_RELEASE)
                     return;
@@ -146,7 +140,7 @@ public class CascadedShadowMappingDemo {
                 }
             }
         });
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             public void invoke(long window, int w, int h) {
                 if (w > 0 && h > 0 && (CascadedShadowMappingDemo.this.width != w || CascadedShadowMappingDemo.this.height != h)) {
                     CascadedShadowMappingDemo.this.width = w;
@@ -154,7 +148,7 @@ public class CascadedShadowMappingDemo {
                 }
             }
         });
-        glfwSetMouseButtonCallback(window, mbCallback = new GLFWMouseButtonCallback() {
+        glfwSetMouseButtonCallback(window, new GLFWMouseButtonCallback() {
             public void invoke(long window, int button, int action, int mods) {
                 if (button == GLFW_MOUSE_BUTTON_LEFT) {
                     dragging = action == GLFW_PRESS;
@@ -167,7 +161,7 @@ public class CascadedShadowMappingDemo {
                 }
             }
         });
-        glfwSetCursorPosCallback(window, cpCallback = new GLFWCursorPosCallback() {
+        glfwSetCursorPosCallback(window, new GLFWCursorPosCallback() {
             public void invoke(long window, double x, double y) {
                 if (dragging) {
                     camYaw -= (float) (x - prevX) * 0.001f;
@@ -178,7 +172,7 @@ public class CascadedShadowMappingDemo {
                 prevY = y;
             }
         });
-        glfwSetScrollCallback(window, sCallback = new GLFWScrollCallback() {
+        glfwSetScrollCallback(window, new GLFWScrollCallback() {
             public void invoke(long window, double xoffset, double yoffset) {
                 camDist *= yoffset > 0 ? 0.9f : 1.0f / 0.9f;
                 camDist = Math.max(5.0f, Math.min(150.0f, camDist));
@@ -192,7 +186,7 @@ public class CascadedShadowMappingDemo {
 
         try (MemoryStack frame = stackPush()) {
             IntBuffer fb = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(fb), memAddress(fb) + 4);
+            glfwGetFramebufferSize(window, fb.slice(0, 1), fb.slice(1, 1));
             width = fb.get(0);
             height = fb.get(1);
         }
@@ -424,17 +418,13 @@ public class CascadedShadowMappingDemo {
             loop();
             if (debugProc != null)
                 debugProc.free();
-            errCallback.free();
-            keyCallback.free();
-            fbCallback.free();
-            cpCallback.free();
-            mbCallback.free();
-            sCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } catch (Throwable t) {
             t.printStackTrace();
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
         }
     }
 

@@ -27,6 +27,7 @@ import static org.lwjgl.opengl.ARBVertexShader.*;
 import static org.lwjgl.opengl.ARBVertexBufferObject.*;
 import static org.lwjgl.opengl.ARBFragmentShader.*;
 import static org.lwjgl.demo.util.IOUtils.*;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.stb.STBImage.*;
@@ -66,10 +67,6 @@ public class EnvironmentTeapotDemo {
     int fullscreenVbo;
 
     GLCapabilities caps;
-    GLFWKeyCallback keyCallback;
-    GLFWFramebufferSizeCallback fbCallback;
-    GLFWCursorPosCallback cpCallback;
-    GLFWScrollCallback sCallback;
     Callback debugProc;
 
     void init() throws IOException {
@@ -85,7 +82,7 @@ public class EnvironmentTeapotDemo {
 
         System.out.println("Move the mouse to look around");
         System.out.println("Zoom in/out with mouse wheel");
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             @Override
             public void invoke(long window, int width, int height) {
                 if (width > 0 && height > 0 && (EnvironmentTeapotDemo.this.fbWidth != width || EnvironmentTeapotDemo.this.fbHeight != height)) {
@@ -94,7 +91,7 @@ public class EnvironmentTeapotDemo {
                 }
             }
         });
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             @Override
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (action != GLFW_RELEASE)
@@ -104,7 +101,7 @@ public class EnvironmentTeapotDemo {
                 }
             }
         });
-        glfwSetCursorPosCallback(window, cpCallback = new GLFWCursorPosCallback() {
+        glfwSetCursorPosCallback(window, new GLFWCursorPosCallback() {
             @Override
             public void invoke(long window, double x, double y) {
                 float nx = (float) x / width * 2.0f - 1.0f;
@@ -113,7 +110,7 @@ public class EnvironmentTeapotDemo {
                 rotY = nx * (float)Math.PI;
             }
         });
-        glfwSetScrollCallback(window, sCallback = new GLFWScrollCallback() {
+        glfwSetScrollCallback(window, new GLFWScrollCallback() {
             @Override
             public void invoke(long window, double xoffset, double yoffset) {
                 if (yoffset < 0)
@@ -136,7 +133,7 @@ public class EnvironmentTeapotDemo {
 
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             fbWidth = framebufferSize.get(0);
             fbHeight = framebufferSize.get(1);
         }
@@ -326,9 +323,7 @@ public class EnvironmentTeapotDemo {
             if (debugProc != null) {
                 debugProc.free();
             }
-            cpCallback.free();
-            keyCallback.free();
-            fbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } catch (Throwable t) {
             t.printStackTrace();

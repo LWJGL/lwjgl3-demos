@@ -4,11 +4,12 @@
  */
 package org.lwjgl.demo.intro;
 
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL.*;
 import static org.lwjgl.system.MemoryUtil.*;
 
-import org.lwjgl.glfw.GLFWMouseButtonCallbackI;
+import org.lwjgl.glfw.GLFWMouseButtonCallback;
 
 /**
  * In this part we will see how callbacks work. Callbacks mean any method which we can register in a native library so
@@ -28,7 +29,7 @@ import org.lwjgl.glfw.GLFWMouseButtonCallbackI;
  * <p>
  * When LWJGL 3 maps this concept of a function type into Java, it provides the user (that means you) with a Java
  * interface type that contains a single method. This method has the same (or similar) signature and return type as the
- * native callback function. If you want to see an example, look at {@link GLFWMouseButtonCallbackI}. It is an interface
+ * native callback function. If you want to see an example, look at {@link GLFWMouseButtonCallback}. It is an interface
  * with a single non-default method which must be implemented and will be called whenever the native library calls the
  * callback.
  * <p>
@@ -66,12 +67,11 @@ public class Intro5 {
          * The following is one way of registering a callback. In this case with GLFW for receiving mouse button events
          * happening for the window.
          * 
-         * We use an instance of an anonymous class which implements the callback interface GLFWMouseButtonCallbackI.
-         * Instead of using the GLFWMouseButtonCallbackI interface, we could also just use the GLFWMouseButtonCallback
-         * class (without the 'I' suffix). It would work the same, since that class implements the interface. But there
-         * is a reason why that class exists in the first place, which will be covered later.
+         * We use an anonymous class that implements GLFWMouseButtonCallback. LWJGL creates a native function
+         * pointer when GLFW registers the callback. Each time we replace it, GLFW returns the previous callback
+         * so we can free it.
          */
-        glfwSetMouseButtonCallback(window, new GLFWMouseButtonCallbackI() {
+        glfwSetMouseButtonCallback(window, new GLFWMouseButtonCallback() {
             /**
              * This is the single method of the callback interface which we must provide an implementation for.
              * <p>
@@ -94,13 +94,13 @@ public class Intro5 {
          */
         glfwSetMouseButtonCallback(window, (long win, int button, int action, int mods) -> {
             /* We also don't do anything here. */
-        });
+        }).free();
 
         /*
          * The last possible way to register a callback should look more familiar to C/C++ programmers. We use a Java 8
          * method reference. See the method mouseCallback() above for what happens when we receive a mouse event.
          */
-        glfwSetMouseButtonCallback(window, Intro5::mouseCallback);
+        glfwSetMouseButtonCallback(window, Intro5::mouseCallback).free();
 
         /*
          * Now, when we start the application and click inside the window using any mouse button, we should see a
@@ -113,6 +113,8 @@ public class Intro5 {
         while (!glfwWindowShouldClose(window)) {
             glfwPollEvents();
         }
+        glfwFreeCallbacks(window);
+        glfwDestroyWindow(window);
         glfwTerminate();
         System.out.println("Fin.");
     }

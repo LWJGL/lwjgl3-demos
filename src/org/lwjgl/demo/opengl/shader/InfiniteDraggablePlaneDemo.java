@@ -168,7 +168,7 @@ public class InfiniteDraggablePlaneDemo {
     private void readFramebufferSizeForHiDPI() {
         try (MemoryStack stack = stackPush()) {
             IntBuffer framebufferSize = stack.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }

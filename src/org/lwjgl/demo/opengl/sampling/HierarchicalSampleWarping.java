@@ -12,12 +12,12 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 
 import static org.lwjgl.demo.util.IOUtils.ioResourceToByteBuffer;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33C.*;
 import static org.lwjgl.stb.STBImage.*;
 import static org.lwjgl.system.MemoryStack.stackPush;
 import static org.lwjgl.system.MemoryUtil.NULL;
-import static org.lwjgl.system.MemoryUtil.memAddress;
 
 /**
  * Demo showcasing Hierarchical Sample Warping (HSW) as first proposed in the paper
@@ -64,7 +64,7 @@ public class HierarchicalSampleWarping {
     // Read actualy framebuffer size for HiDPI displays
     try (MemoryStack stack = stackPush()) {
       IntBuffer framebufferSize = stack.mallocInt(2);
-      nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+      glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
       width = framebufferSize.get(0);
       height = framebufferSize.get(1);
     }
@@ -106,7 +106,9 @@ public class HierarchicalSampleWarping {
       glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, framebufferTex, 0);
       if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         throw new AssertionError("Incomplete framebuffer");
-      glClearBufferfv(GL_COLOR, 0, new float[4]);
+      try (MemoryStack stack = stackPush()) {
+        glClearBufferfv(GL_COLOR, 0, stack.callocFloat(4));
+      }
     }
 
     // Load an image, that we want to sample via hierarchical sample warping, into a texture
@@ -166,5 +168,8 @@ public class HierarchicalSampleWarping {
       glfwSwapBuffers(window);
       frameNumber++;
     }
+    glfwFreeCallbacks(window);
+    glfwDestroyWindow(window);
+    glfwTerminate();
   }
 }

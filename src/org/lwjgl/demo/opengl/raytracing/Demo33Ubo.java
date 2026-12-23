@@ -20,6 +20,7 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 
 import static java.lang.Math.*;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33C.*;
 import static org.lwjgl.system.MemoryUtil.*;
@@ -81,10 +82,6 @@ public class Demo33Ubo {
     private Float3 cameraUp = new Float3(0.0f, 1.0f, 0.0f);
 
     GLFWErrorCallback errCallback;
-    GLFWKeyCallback keyCallback;
-    GLFWFramebufferSizeCallback fbCallback;
-    GLFWCursorPosCallback cpCallback;
-    GLFWMouseButtonCallback mbCallback;
 
     Callback debugProc;
 
@@ -96,20 +93,11 @@ public class Demo33Ubo {
     }
 
     private void init() throws IOException {
-        glfwSetErrorCallback(errCallback = new GLFWErrorCallback() {
-            private GLFWErrorCallback delegate = GLFWErrorCallback.createPrint(System.err);
-
-            @Override
-            public void invoke(int error, long description) {
-                if (error == GLFW_VERSION_UNAVAILABLE)
-                    System.err.println("This demo requires OpenGL 3.3 or higher.");
-                delegate.invoke(error, description);
-            }
-
-            @Override
-            public void free() {
-                delegate.free();
-            }
+        errCallback = GLFWErrorCallback.createPrint(System.err);
+        glfwSetErrorCallback((error, description) -> {
+            if (error == GLFW_VERSION_UNAVAILABLE)
+                System.err.println("This demo requires OpenGL 3.3 or higher.");
+            errCallback.invoke(error, description);
         });
 
         if (!glfwInit())
@@ -130,7 +118,7 @@ public class Demo33Ubo {
 
         System.out.println("Press keypad '+' or 'page up' to increase the number of bounces.");
         System.out.println("Press keypad '-' or 'page down' to decrease the number of bounces.");
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             @Override
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (action != GLFW_RELEASE) {
@@ -157,7 +145,7 @@ public class Demo33Ubo {
             }
         });
 
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             @Override
             public void invoke(long window, int width, int height) {
                 if ( width > 0 && height > 0 && (Demo33Ubo.this.width != width || Demo33Ubo.this.height != height) ) {
@@ -169,7 +157,7 @@ public class Demo33Ubo {
             }
         });
 
-        glfwSetCursorPosCallback(window, cpCallback = new GLFWCursorPosCallback() {
+        glfwSetCursorPosCallback(window, new GLFWCursorPosCallback() {
             @Override
             public void invoke(long window, double x, double y) {
                 Demo33Ubo.this.mouseX = (float)x;
@@ -179,7 +167,7 @@ public class Demo33Ubo {
             }
         });
 
-        glfwSetMouseButtonCallback(window, mbCallback = new GLFWMouseButtonCallback() {
+        glfwSetMouseButtonCallback(window, new GLFWMouseButtonCallback() {
             @Override
             public void invoke(long window, int button, int action, int mods) {
                 if ( action == GLFW_PRESS ) {
@@ -199,7 +187,7 @@ public class Demo33Ubo {
 
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -481,16 +469,14 @@ public class Demo33Ubo {
             if (debugProc != null)
                 debugProc.free();
 
-            errCallback.free();
-            keyCallback.free();
-            fbCallback.free();
-            cpCallback.free();
-            mbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } catch (Throwable t) {
             t.printStackTrace();
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
+            errCallback.free();
         }
     }
 

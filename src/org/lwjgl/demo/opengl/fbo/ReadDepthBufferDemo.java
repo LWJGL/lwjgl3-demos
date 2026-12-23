@@ -21,6 +21,7 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 
 import static java.lang.Math.*;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL20.*;
 import static org.lwjgl.opengl.EXTFramebufferObject.*;
@@ -79,27 +80,14 @@ public class ReadDepthBufferDemo {
     private FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
 
     GLFWErrorCallback errCallback;
-    GLFWKeyCallback keyCallback;
-    GLFWCursorPosCallback cpCallback;
-    GLFWFramebufferSizeCallback fbCallback;
-    GLFWMouseButtonCallback mbCallback;
     Callback debugProc;
 
     private void init() throws IOException {
-        glfwSetErrorCallback(errCallback = new GLFWErrorCallback() {
-            private GLFWErrorCallback delegate = GLFWErrorCallback.createPrint(System.err);
-
-            @Override
-            public void invoke(int error, long description) {
-                if (error == GLFW_VERSION_UNAVAILABLE)
-                    System.err.println("This demo requires OpenGL 2.0 or higher.");
-                delegate.invoke(error, description);
-            }
-
-            @Override
-            public void free() {
-                delegate.free();
-            }
+        errCallback = GLFWErrorCallback.createPrint(System.err);
+        glfwSetErrorCallback((error, description) -> {
+            if (error == GLFW_VERSION_UNAVAILABLE)
+                System.err.println("This demo requires OpenGL 2.0 or higher.");
+            errCallback.invoke(error, description);
         });
 
         if (!glfwInit())
@@ -118,7 +106,7 @@ public class ReadDepthBufferDemo {
 
         System.out.println("Press key 'V' to toggle between view-space and world-space reconstruction.");
 
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             @Override
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (action != GLFW_RELEASE)
@@ -132,14 +120,14 @@ public class ReadDepthBufferDemo {
             }
         });
 
-        glfwSetCursorPosCallback(window, cpCallback = new GLFWCursorPosCallback() {
+        glfwSetCursorPosCallback(window, new GLFWCursorPosCallback() {
             @Override
             public void invoke(long window, double x, double y) {
                 ReadDepthBufferDemo.this.mouseX = (float) x;
             }
         });
 
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             @Override
             public void invoke(long window, int width, int height) {
                 if (width > 0 && height > 0 && (ReadDepthBufferDemo.this.width != width || ReadDepthBufferDemo.this.height != height)) {
@@ -150,7 +138,7 @@ public class ReadDepthBufferDemo {
             }
         });
 
-        glfwSetMouseButtonCallback(window, mbCallback = new GLFWMouseButtonCallback() {
+        glfwSetMouseButtonCallback(window, new GLFWMouseButtonCallback() {
             @Override
             public void invoke(long window, int button, int action, int mods) {
                 if (action == GLFW_PRESS) {
@@ -171,7 +159,7 @@ public class ReadDepthBufferDemo {
 
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -384,16 +372,14 @@ public class ReadDepthBufferDemo {
             if (debugProc != null)
                 debugProc.free();
 
-            errCallback.free();
-            keyCallback.free();
-            cpCallback.free();
-            fbCallback.free();
-            mbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } catch (Throwable t) {
             t.printStackTrace();
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
+            errCallback.free();
         }
     }
 

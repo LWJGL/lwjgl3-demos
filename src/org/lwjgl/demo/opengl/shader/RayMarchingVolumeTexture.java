@@ -6,6 +6,7 @@ package org.lwjgl.demo.opengl.shader;
 
 import static java.lang.ClassLoader.getSystemResourceAsStream;
 import static org.lwjgl.demo.opengl.util.DemoUtils.createShader;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33C.*;
 import static org.lwjgl.system.MemoryUtil.*;
@@ -51,7 +52,6 @@ public class RayMarchingVolumeTexture {
     private int program;
     private int mvpUniform, invModelUniform, camPositionUniform, sizeUniform;
 
-    private GLFWErrorCallback errCallback;
     private Callback debugProc;
 
     private int vao;
@@ -97,7 +97,7 @@ public class RayMarchingVolumeTexture {
     }
 
     private void init() throws IOException {
-        glfwSetErrorCallback(errCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         if (!glfwInit())
             throw new IllegalStateException("Unable to initialize GLFW");
         glfwDefaultWindowHints();
@@ -149,7 +149,7 @@ public class RayMarchingVolumeTexture {
         glfwSetWindowPos(window, (vidmode.width() - width) / 2, (vidmode.height() - height) / 2);
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -172,16 +172,17 @@ public class RayMarchingVolumeTexture {
         glBindVertexArray(vao);
         glBindBuffer(GL_ARRAY_BUFFER, glGenBuffers());
         float s = 0.5f;
-        glBufferData(GL_ARRAY_BUFFER, new float[] {
-            +s, +s, -s, -s, +s, -s, +s, -s, -s, -s, -s, -s,
-            +s, +s, +s, -s, +s, +s, -s, -s, +s, +s, -s, +s,
-        }, GL_STATIC_DRAW);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0L);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, glGenBuffers());
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, new short[] {
-            3, 2, 6, 7, 4, 2, 0, 3, 1, 6, 5, 4, 1, 0
-        }, GL_STATIC_DRAW);
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            glBufferData(GL_ARRAY_BUFFER, stack.floats(
+                    +s, +s, -s, -s, +s, -s, +s, -s, -s, -s, -s, -s,
+                    +s, +s, +s, -s, +s, +s, -s, -s, +s, +s, -s, +s), GL_STATIC_DRAW);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0L);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, glGenBuffers());
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, stack.shorts(new short[] {
+                3, 2, 6, 7, 4, 2, 0, 3, 1, 6, 5, 4, 1, 0
+            }), GL_STATIC_DRAW);
+        }
         glBindVertexArray(0);
         this.vao = vao;
     }
@@ -298,12 +299,13 @@ public class RayMarchingVolumeTexture {
             if (debugProc != null) {
                 debugProc.free();
             }
-            errCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } catch (Throwable t) {
             t.printStackTrace();
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
         }
     }
 

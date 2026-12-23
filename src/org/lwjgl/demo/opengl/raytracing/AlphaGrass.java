@@ -5,6 +5,7 @@
 package org.lwjgl.demo.opengl.raytracing;
 
 import static org.lwjgl.demo.util.IOUtils.*;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL43C.*;
 import static org.lwjgl.opengl.NVDrawTexture.*;
@@ -70,11 +71,6 @@ public class AlphaGrass {
             levelDepth * 0.5f * scale);
     private Double3 cameraLookDir = new Double3(0, -0.1f, 1).normalize();
     private KDTreei<KDTreei.Voxel> root;
-    private GLFWErrorCallback errCallback;
-    private GLFWKeyCallback keyCallback;
-    private GLFWFramebufferSizeCallback fbCallback;
-    private GLFWCursorPosCallback cpCallback;
-    private GLFWMouseButtonCallback mbCallback;
     private Callback debugProc;
     private GLCapabilities caps;
     private boolean GL_NV_draw_texture, GL_NV_fill_rectangle;
@@ -88,7 +84,7 @@ public class AlphaGrass {
     }
 
     private void init() throws IOException {
-        glfwSetErrorCallback(errCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         if (!glfwInit())
             throw new IllegalStateException("Unable to initialize GLFW");
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
@@ -100,7 +96,7 @@ public class AlphaGrass {
         window = glfwCreateWindow(width, height, "KD-Tree with alpha-testing", NULL, NULL);
         if (window == NULL)
             throw new AssertionError("Failed to create the GLFW window");
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (key == GLFW_KEY_ESCAPE && action != GLFW_RELEASE)
                     glfwSetWindowShouldClose(window, true);
@@ -115,7 +111,7 @@ public class AlphaGrass {
                 }
             }
         });
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             public void invoke(long window, int width, int height) {
                 if (width > 0 && height > 0 && (AlphaGrass.this.width != width
                         || AlphaGrass.this.height != height)) {
@@ -125,7 +121,7 @@ public class AlphaGrass {
                 }
             }
         });
-        glfwSetCursorPosCallback(window, cpCallback = new GLFWCursorPosCallback() {
+        glfwSetCursorPosCallback(window, new GLFWCursorPosCallback() {
             public void invoke(long window, double x, double y) {
                 if (leftMouseDown) {
                     float deltaX = (float) x - AlphaGrass.this.mouseX;
@@ -138,7 +134,7 @@ public class AlphaGrass {
                 AlphaGrass.this.mouseY = (float) y;
             }
         });
-        glfwSetMouseButtonCallback(window, mbCallback = new GLFWMouseButtonCallback() {
+        glfwSetMouseButtonCallback(window, new GLFWMouseButtonCallback() {
             public void invoke(long window, int button, int action, int mods) {
                 if (action == GLFW_PRESS && button == GLFW_MOUSE_BUTTON_1)
                     leftMouseDown = true;
@@ -152,7 +148,7 @@ public class AlphaGrass {
         glfwSwapInterval(0);
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -564,14 +560,11 @@ public class AlphaGrass {
             loop();
             if (debugProc != null)
                 debugProc.free();
-            errCallback.free();
-            keyCallback.free();
-            fbCallback.free();
-            cpCallback.free();
-            mbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
         }
     }
 

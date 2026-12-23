@@ -17,6 +17,7 @@ import java.nio.IntBuffer;
 
 import static org.lwjgl.demo.opengl.util.DemoUtils.*;
 import static org.lwjgl.demo.util.IOUtils.*;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL30C.*;
 import static org.lwjgl.stb.STBImage.*;
@@ -39,7 +40,6 @@ public class SimpleTexturedQuad {
     int quadProgram_inputTextureCoords;
 
     GLCapabilities caps;
-    GLFWKeyCallback keyCallback;
     Callback debugProc;
 
     void init() throws IOException {
@@ -49,7 +49,7 @@ public class SimpleTexturedQuad {
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
         window = glfwCreateWindow(width, height, "Simple textured quad", NULL, NULL);
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE)
                     glfwSetWindowShouldClose(window, true);
@@ -59,7 +59,7 @@ public class SimpleTexturedQuad {
         glfwShowWindow(window);
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -161,7 +161,7 @@ public class SimpleTexturedQuad {
         loop();
         if (debugProc != null)
             debugProc.free();
-        keyCallback.free();
+        glfwFreeCallbacks(window);
         glfwDestroyWindow(window);
         glfwTerminate();
     }

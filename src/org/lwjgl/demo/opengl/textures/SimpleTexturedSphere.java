@@ -6,6 +6,7 @@ package org.lwjgl.demo.opengl.textures;
 
 import static org.lwjgl.demo.opengl.util.DemoUtils.*;
 import static org.lwjgl.demo.util.IOUtils.*;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL32C.*;
 import static org.lwjgl.stb.STBImage.*;
@@ -45,8 +46,6 @@ public class SimpleTexturedSphere {
     float time;
 
     GLCapabilities caps;
-    GLFWKeyCallback keyCallback;
-    GLFWFramebufferSizeCallback fbsCallback;
     Callback debugProc;
 
     void init() throws IOException {
@@ -58,13 +57,13 @@ public class SimpleTexturedSphere {
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
         window = glfwCreateWindow(width, height, "Simple textured sphere", NULL, NULL);
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE)
                     glfwSetWindowShouldClose(window, true);
             }
         });
-        glfwSetFramebufferSizeCallback(window, fbsCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             public void invoke(long window, int width, int height) {
                 SimpleTexturedSphere.this.width = width;
                 SimpleTexturedSphere.this.height = height;
@@ -73,7 +72,7 @@ public class SimpleTexturedSphere {
         glfwMakeContextCurrent(window);
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -81,7 +80,7 @@ public class SimpleTexturedSphere {
         debugProc = GLUtil.setupDebugMessageCallback();
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -213,13 +212,12 @@ public class SimpleTexturedSphere {
     void run() throws IOException {
         init();
         loop();
+        glfwFreeCallbacks(window);
         glfwDestroyWindow(window);
         glfwTerminate();
         /* Free memory resources */
         if (debugProc != null)
             debugProc.free();
-        keyCallback.free();
-        fbsCallback.free();
         GL.setCapabilities(null);
         MemoryUtil.memFree(matrixBuffer);
     }

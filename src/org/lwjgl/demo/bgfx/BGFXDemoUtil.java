@@ -10,15 +10,20 @@ import org.joml2.Float3x4;
 import org.joml2.Float4x4;
 import org.joml2.Handedness;
 import org.lwjgl.bgfx.*;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.ffm.FFMFirstVariadicArg;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
+import java.lang.invoke.MethodHandles;
 import java.net.URL;
 import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
 
 import static org.lwjgl.bgfx.BGFX.*;
 import static org.lwjgl.system.APIUtil.apiLog;
 import static org.lwjgl.system.MemoryUtil.*;
+import static org.lwjgl.system.ffm.FFM.*;
 
 @SuppressWarnings("StaticNonFinalField")
 final class BGFXDemoUtil {
@@ -232,14 +237,26 @@ final class BGFXDemoUtil {
     }
 
     static void reportSupportedRenderers() {
-        int[] rendererTypes = new int[BGFX_RENDERER_TYPE_COUNT];
-        int count = bgfx_get_supported_renderers(rendererTypes);
-
-        apiLog("bgfx: renderers supported");
-
-        for (int i = 0; i < count; i++) {
-            apiLog("    " + bgfx_get_renderer_name(rendererTypes[i]));
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer rendererTypes = stack.mallocInt(BGFX_RENDERER_TYPE_COUNT);
+            int count = bgfx_get_supported_renderers(rendererTypes);
+            apiLog("bgfx: renderers supported");
+            for (int i = 0; i < count; i++) {
+                apiLog("    " + bgfx_get_renderer_name(rendererTypes.get(i)));
+            }
         }
+    }
+
+    // Bind only the string variant of bgfx's variadic function. Format the text in Java.
+    private interface DebugText {
+        DebugText INSTANCE = ffmGenerate(DebugText.class, ffmConfigBuilder(MethodHandles.lookup())
+                .withFunctionProvider(BGFX.getLibrary()).build());
+
+        void bgfx_dbg_text_printf(short x, short y, byte attr, String format, @FFMFirstVariadicArg String text);
+    }
+
+    static void debugText(int x, int y, int attr, String text) {
+        DebugText.INSTANCE.bgfx_dbg_text_printf((short) x, (short) y, (byte) attr, "%s", text);
     }
 
     static Float3x4 lookAt(Float3 at, Float3 eye) {

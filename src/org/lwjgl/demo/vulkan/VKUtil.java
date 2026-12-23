@@ -57,51 +57,52 @@ public class VKUtil {
     }
 
     public static ByteBuffer glslToSpirv(String classPath, int vulkanStage) throws IOException {
+        return glslToSpirv(classPath, vulkanStage, shaderc_env_version_vulkan_1_0, shaderc_spirv_version_1_0);
+    }
+
+    private static ByteBuffer glslToSpirv(String classPath, int vulkanStage, int targetEnv, int spirvVersion) throws IOException {
         ByteBuffer src = ioResourceToByteBuffer(classPath, 1024);
         long compiler = shaderc_compiler_initialize();
         long options = shaderc_compile_options_initialize();
-        ShadercIncludeResolve resolver;
-        ShadercIncludeResultRelease releaser;
-        shaderc_compile_options_set_target_env(options, shaderc_target_env_vulkan, shaderc_env_version_vulkan_1_2);
-        shaderc_compile_options_set_target_spirv(options, shaderc_spirv_version_1_4);
-        shaderc_compile_options_set_optimization_level(options, shaderc_optimization_level_performance);
-        shaderc_compile_options_set_include_callbacks(options, resolver = new ShadercIncludeResolve() {
-            public long invoke(long user_data, long requested_source, int type, long requesting_source, long include_depth) {
-                ShadercIncludeResult res = ShadercIncludeResult.calloc();
-                try {
-                    String src = classPath.substring(0, classPath.lastIndexOf('/')) + "/" + memUTF8(requested_source);
-                    res.content(ioResourceToByteBuffer(src, 1024));
-                    res.source_name(memUTF8(src));
-                    return res.address();
-                } catch (IOException e) {
-                    throw new AssertionError("Failed to resolve include: " + src);
-                }
-            }
-        }, releaser = new ShadercIncludeResultRelease() {
-            public void invoke(long user_data, long include_result) {
-                ShadercIncludeResult result = ShadercIncludeResult.create(include_result);
-                memFree(result.source_name());
-                result.free();
-            }
-        }, 0L);
-        long res;
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            res = shaderc_compile_into_spv(compiler, src, vulkanStageToShadercKind(vulkanStage), stack.UTF8(classPath), stack.UTF8("main"), options);
+        try (MemoryStack stack = MemoryStack.stackPush();
+             ShadercIncludeResolve resolver = ShadercIncludeResolve.create((user, requested, type, requesting, depth) -> {
+                 String path = classPath.substring(0, classPath.lastIndexOf('/') + 1) + memUTF8(requested);
+                 ShadercIncludeResult include = ShadercIncludeResult.calloc();
+                 try {
+                     ByteBuffer content = ioResourceToByteBuffer(path, 1024);
+                     include.source_name(memUTF8(path, false));
+                     include.content(memAlloc(content.remaining()).put(content).flip());
+                 } catch (IOException e) {
+                     // Shaderc reports an include error when the source name is empty.
+                     include.source_name(memUTF8("").limit(0));
+                     include.content(memUTF8("Failed to resolve include: " + path, false));
+                 }
+                 return include.address();
+             });
+             ShadercIncludeResultRelease releaser = ShadercIncludeResultRelease.create((user, address) -> {
+                 ShadercIncludeResult include = ShadercIncludeResult.create(address);
+                 memFree(include.source_name());
+                 memFree(include.content());
+                 include.free();
+             })) {
+            shaderc_compile_options_set_target_env(options, shaderc_target_env_vulkan, targetEnv);
+            shaderc_compile_options_set_target_spirv(options, spirvVersion);
+            shaderc_compile_options_set_optimization_level(options, shaderc_optimization_level_performance);
+            shaderc_compile_options_set_include_callbacks(options, resolver, releaser, 0L);
+            long res = shaderc_compile_into_spv(compiler, src, vulkanStageToShadercKind(vulkanStage), stack.UTF8(classPath), stack.UTF8("main"), options);
             if (res == 0L)
                 throw new AssertionError("Internal error during compilation!");
+            try {
+                if (shaderc_result_get_compilation_status(res) != shaderc_compilation_status_success)
+                    throw new AssertionError("Shader compilation failed: " + shaderc_result_get_error_message(res));
+                return createByteBuffer((int) shaderc_result_get_length(res)).put(shaderc_result_get_bytes(res)).flip();
+            } finally {
+                shaderc_result_release(res);
+            }
+        } finally {
+            shaderc_compile_options_release(options);
+            shaderc_compiler_release(compiler);
         }
-        if (shaderc_result_get_compilation_status(res) != shaderc_compilation_status_success) {
-            throw new AssertionError("Shader compilation failed: " + shaderc_result_get_error_message(res));
-        }
-        int size = (int) shaderc_result_get_length(res);
-        ByteBuffer resultBytes = createByteBuffer(size);
-        resultBytes.put(shaderc_result_get_bytes(res));
-        resultBytes.flip();
-        shaderc_result_release(res);
-        shaderc_compiler_release(compiler);
-        releaser.free();
-        resolver.free();
-        return resultBytes;
     }
 
     public static void _CHECK_(int ret, String msg) {
@@ -111,7 +112,8 @@ public class VKUtil {
 
     public static void loadShader(VkPipelineShaderStageCreateInfo info, VkSpecializationInfo specInfo, MemoryStack stack, VkDevice device, String classPath,
             int stage) throws IOException {
-        ByteBuffer shaderCode = glslToSpirv(classPath, stage);
+        // The ray tracing demos enable VK_KHR_spirv_1_4. The introductory demos use Vulkan 1.0.
+        ByteBuffer shaderCode = glslToSpirv(classPath, stage, shaderc_env_version_vulkan_1_2, shaderc_spirv_version_1_4);
         LongBuffer pShaderModule = stack.mallocLong(1);
         _CHECK_(vkCreateShaderModule(device, VkShaderModuleCreateInfo.calloc(stack).sType$Default().pCode(shaderCode).flags(0), null, pShaderModule),
                 "Failed to create shader module");
@@ -202,11 +204,10 @@ public class VKUtil {
 
     private static final Set<String> getAvailableLayers() {
         final Set<String> res = new HashSet<>();
-        final int[] ip = new int[1];
-        vkEnumerateInstanceLayerProperties(ip, null);
-        final int count = ip[0];
-
         try (final MemoryStack stack = MemoryStack.stackPush()) {
+            final IntBuffer ip = stack.mallocInt(1);
+            vkEnumerateInstanceLayerProperties(ip, null);
+            final int count = ip.get(0);
             if (count > 0) {
                 final VkLayerProperties.Buffer instanceLayers = VkLayerProperties.malloc(count, stack);
                 vkEnumerateInstanceLayerProperties(ip, instanceLayers);

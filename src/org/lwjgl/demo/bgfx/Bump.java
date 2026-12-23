@@ -7,6 +7,7 @@ package org.lwjgl.demo.bgfx;
 import org.joml2.*;
 import org.joml2.Math;
 import org.lwjgl.bgfx.*;
+import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
@@ -115,21 +116,26 @@ public class Bump extends Demo {
 
     private static class PosTexcoord {
 
-        float[] m_xyz = new float[4];
-        float[] m_uv = new float[4];
+        final FloatBuffer m_xyz;
+        final FloatBuffer m_uv;
+
+        PosTexcoord(MemoryStack stack) {
+            m_xyz = stack.mallocFloat(4);
+            m_uv = stack.mallocFloat(4);
+        }
     }
 
     private static ByteBuffer calcTangents(
-            Object[][] _vertices, int _numVertices,
+            MemoryStack stack, Object[][] _vertices, int _numVertices,
             BGFXVertexLayout _layout, int[] _indices, int _numIndices
     ) {
 
-        float[] out = new float[4];
+        FloatBuffer out = stack.mallocFloat(4);
         float[] tangents = new float[6 * _numVertices];
 
-        PosTexcoord v0 = new PosTexcoord();
-        PosTexcoord v1 = new PosTexcoord();
-        PosTexcoord v2 = new PosTexcoord();
+        PosTexcoord v0 = new PosTexcoord(stack);
+        PosTexcoord v1 = new PosTexcoord(stack);
+        PosTexcoord v2 = new PosTexcoord(stack);
 
         ByteBuffer vertices = MemoryUtil.memAlloc(_numVertices * 6 * 4);
         for (Object[] vv : _vertices) {
@@ -159,17 +165,17 @@ public class Bump extends Demo {
             bgfx_vertex_unpack(v2.m_xyz, BGFX_ATTRIB_POSITION, _layout, vertices, i2);
             bgfx_vertex_unpack(v2.m_uv, BGFX_ATTRIB_TEXCOORD0, _layout, vertices, i2);
 
-            float bax = v1.m_xyz[0] - v0.m_xyz[0];
-            float bay = v1.m_xyz[1] - v0.m_xyz[1];
-            float baz = v1.m_xyz[2] - v0.m_xyz[2];
-            float bau = v1.m_uv[0] - v0.m_uv[0];
-            float bav = v1.m_uv[1] - v0.m_uv[1];
+            float bax = v1.m_xyz.get(0) - v0.m_xyz.get(0);
+            float bay = v1.m_xyz.get(1) - v0.m_xyz.get(1);
+            float baz = v1.m_xyz.get(2) - v0.m_xyz.get(2);
+            float bau = v1.m_uv.get(0) - v0.m_uv.get(0);
+            float bav = v1.m_uv.get(1) - v0.m_uv.get(1);
 
-            float cax = v2.m_xyz[0] - v0.m_xyz[0];
-            float cay = v2.m_xyz[1] - v0.m_xyz[1];
-            float caz = v2.m_xyz[2] - v0.m_xyz[2];
-            float cau = v2.m_uv[0] - v0.m_uv[0];
-            float cav = v2.m_uv[1] - v0.m_uv[1];
+            float cax = v2.m_xyz.get(0) - v0.m_xyz.get(0);
+            float cay = v2.m_xyz.get(1) - v0.m_xyz.get(1);
+            float caz = v2.m_xyz.get(2) - v0.m_xyz.get(2);
+            float cau = v2.m_uv.get(0) - v0.m_uv.get(0);
+            float cav = v2.m_uv.get(1) - v0.m_uv.get(1);
 
             float det = (bau * cav - bav * cau);
             float invDet = 1.0f / det;
@@ -201,7 +207,7 @@ public class Bump extends Demo {
             Float3 tanv = new Float3(tangents[ii * 6 + 3], tangents[ii * 6 + 4], tangents[ii * 6 + 5]);
 
             bgfx_vertex_unpack(out, BGFX_ATTRIB_NORMAL, _layout, vertices, ii);
-            Float3 normal = new Float3(out[0], out[1], out[2]);
+            Float3 normal = new Float3(out.get(0), out.get(1), out.get(2));
             float ndt = normal.dot(tanu);
 
             Float3 nxt = normal.cross(tanu);
@@ -210,10 +216,10 @@ public class Bump extends Demo {
 
             Float3 tangent = tmp.normalize();
 
-            out[0] = tangent.x();
-            out[1] = tangent.y();
-            out[2] = tangent.z();
-            out[3] = nxt.dot(tanv) < 0.0f ? -1.0f : 1.0f;
+            out.put(0, tangent.x());
+            out.put(1, tangent.y());
+            out.put(2, tangent.z());
+            out.put(3, nxt.dot(tanv) < 0.0f ? -1.0f : 1.0f);
             bgfx_vertex_pack(out, true, BGFX_ATTRIB_TANGENT, _layout, vertices, ii);
         }
 
@@ -231,9 +237,12 @@ public class Bump extends Demo {
         bgfx_vertex_layout_end(layout);
 
         BGFXCaps caps = bgfx_get_caps();
-        instancingSupported = (caps.supported() & BGFX_CAPS_INSTANCING) != 0;
+        // The instance transform occupies four vec4 attributes.
+        instancingSupported = caps.limits().maxInstanceData() >= 4;
 
-        vertices = calcTangents(cubeVertices, cubeVertices.length, layout, cubeIndices, cubeIndices.length);
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            vertices = calcTangents(stack, cubeVertices, cubeVertices.length, layout, cubeIndices, cubeIndices.length);
+        }
 
         vbh = BGFXDemoUtil.createVertexBuffer(vertices, layout);
 
@@ -271,9 +280,9 @@ public class Bump extends Demo {
 
     @Override
     protected void frame(float time, float frameTime) {
-        bgfx_dbg_text_printf(0, 1, 0x4f, "bgfx/examples/06-bump");
-        bgfx_dbg_text_printf(0, 2, 0x6f, "Description: Loading textures.");
-        bgfx_dbg_text_printf(0, 3, 0x0f, String.format("Frame: % 7.3f[ms]", frameTime));
+        BGFXDemoUtil.debugText(0, 1, 0x4f, "bgfx/examples/06-bump");
+        BGFXDemoUtil.debugText(0, 2, 0x6f, "Description: Loading textures.");
+        BGFXDemoUtil.debugText(0, 3, 0x0f, String.format("Frame: % 7.3f[ms]", frameTime));
 
         Float3 eye = new Float3(0.0f, 0.0f, -7.0f);
 
@@ -282,7 +291,6 @@ public class Bump extends Demo {
 
         bgfx_set_view_transform(0, view.store4x4(viewBuf), proj.store(projBuf));
 
-        bgfx_set_view_rect(0, 0, 0, getWindowWidth(), getWindowHeight());
 
         uniformBuf.clear();
         for (int ii = 0; ii < numLights; ++ii) {

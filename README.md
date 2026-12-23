@@ -29,6 +29,9 @@ Demo suite for LWJGL 3
 
 ## Building
 
+The demos use LWJGL 3.5.0-SNAPSHOT and require a 64-bit JDK 25 or later.
+Maven downloads the snapshot and the native libraries for your platform.
+
     ./mvnw package
     
 To override main class
@@ -37,12 +40,12 @@ To override main class
 
 ## Running
 
-    java -jar target/lwjgl3-demos.jar
+    java --enable-native-access=ALL-UNNAMED -jar target/lwjgl3-demos.jar
 
-on Mac OS you need to specify the `-XstartOnFirstThread` JVM argument, so the above becomes:
+On macOS, add `-XstartOnFirstThread` to the Java command.
 
-    java -XstartOnFirstThread -jar target/lwjgl3-demos.jar
+    java -XstartOnFirstThread --enable-native-access=ALL-UNNAMED -jar target/lwjgl3-demos.jar
 
 To override main class
 
-    java -cp target/lwjgl3-demos.jar org.lwjgl.demo.opengl.UniformArrayDemo
+    java --enable-native-access=ALL-UNNAMED -cp target/lwjgl3-demos.jar org.lwjgl.demo.opengl.UniformArrayDemo

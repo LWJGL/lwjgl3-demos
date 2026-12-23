@@ -5,6 +5,7 @@
 package org.lwjgl.demo.opengl.shader;
 
 import static org.lwjgl.demo.opengl.util.DemoUtils.createShader;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL31C.*;
 import static org.lwjgl.system.MemoryUtil.*;
@@ -41,8 +42,6 @@ public class NoVerticesBSplineDemo {
 
     GLCapabilities caps;
     GLFWErrorCallback errCallback;
-    GLFWKeyCallback keyCallback;
-    GLFWFramebufferSizeCallback fbCallback;
     Callback debugProc;
 
     FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
@@ -51,20 +50,11 @@ public class NoVerticesBSplineDemo {
     static final int numPoints = 50;
 
     void init() throws IOException {
-        glfwSetErrorCallback(errCallback = new GLFWErrorCallback() {
-            GLFWErrorCallback delegate = GLFWErrorCallback.createPrint(System.err);
-
-            @Override
-            public void invoke(int error, long description) {
-                if (error == GLFW_VERSION_UNAVAILABLE)
-                    System.err.println("This demo requires OpenGL 3.0 or higher.");
-                delegate.invoke(error, description);
-            }
-
-            @Override
-            public void free() {
-                delegate.free();
-            }
+        errCallback = GLFWErrorCallback.createPrint(System.err);
+        glfwSetErrorCallback((error, description) -> {
+            if (error == GLFW_VERSION_UNAVAILABLE)
+                System.err.println("This demo requires OpenGL 3.0 or higher.");
+            errCallback.invoke(error, description);
         });
 
         if (!glfwInit())
@@ -83,7 +73,7 @@ public class NoVerticesBSplineDemo {
             throw new AssertionError("Failed to create the GLFW window");
         }
 
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             @Override
             public void invoke(long window, int width, int height) {
                 if (width > 0 && height > 0 && (NoVerticesBSplineDemo.this.width != width || NoVerticesBSplineDemo.this.height != height)) {
@@ -95,7 +85,7 @@ public class NoVerticesBSplineDemo {
 
         System.out.println("Press 'arrow up' to increase the lod");
         System.out.println("Press 'arrow down' to decrease the lod");
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             @Override
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE) {
@@ -115,7 +105,7 @@ public class NoVerticesBSplineDemo {
 
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -223,14 +213,14 @@ public class NoVerticesBSplineDemo {
             if (debugProc != null) {
                 debugProc.free();
             }
-            errCallback.free();
-            keyCallback.free();
-            fbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } catch (Throwable t) {
             t.printStackTrace();
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
+            errCallback.free();
         }
     }
 

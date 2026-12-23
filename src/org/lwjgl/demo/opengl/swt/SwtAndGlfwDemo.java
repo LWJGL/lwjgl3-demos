@@ -5,6 +5,7 @@
 package org.lwjgl.demo.opengl.swt;
 
 import static org.lwjgl.opengl.GL.*;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.system.MemoryUtil.*;
@@ -60,8 +61,7 @@ public class SwtAndGlfwDemo {
         shell.open();
 
         // Create GLFW window
-        GLFWErrorCallback errorCallback;
-        glfwSetErrorCallback(errorCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         if (!glfwInit())
             throw new IllegalStateException("Unable to initialize GLFW");
         glfwDefaultWindowHints();
@@ -69,8 +69,7 @@ public class SwtAndGlfwDemo {
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
         glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GLFW_TRUE);
         long glfwWindow = glfwCreateWindow(800, 600, "GLFW window", NULL, NULL);
-        GLFWKeyCallback keyCallback;
-        glfwSetKeyCallback(glfwWindow, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(glfwWindow, new GLFWKeyCallback() {
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE)
                     glfwSetWindowShouldClose(window, true);
@@ -114,7 +113,7 @@ public class SwtAndGlfwDemo {
         // Dispose of GLFW
         if (glfwDebugProc != null)
             glfwDebugProc.free();
-        keyCallback.free();
+        glfwFreeCallbacks(glfwWindow);
         glfwDestroyWindow(glfwWindow);
         glfwTerminate();
         glfwSetErrorCallback(null).free();

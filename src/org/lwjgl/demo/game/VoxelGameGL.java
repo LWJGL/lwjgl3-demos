@@ -1162,7 +1162,7 @@ public class VoxelGameGL {
     private void queryFramebufferSizeForHiDPI() {
         try (MemoryStack frame = stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -1237,7 +1237,8 @@ public class VoxelGameGL {
          */
         if (fbo != 0) {
             glDeleteFramebuffers(fbo);
-            glDeleteRenderbuffers(new int[] { colorRbo, depthRbo });
+            glDeleteRenderbuffers(colorRbo);
+            glDeleteRenderbuffers(depthRbo);
         }
         fbo = glGenFramebuffers();
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -2100,7 +2101,8 @@ public class VoxelGameGL {
             glBindBuffer(GL_COPY_READ_BUFFER, 0);
             glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
             /* Delete old buffers */
-            glDeleteBuffers(new int[] { this.vertexDataBufferObject, this.indexBufferObject });
+            glDeleteBuffers(this.vertexDataBufferObject);
+            glDeleteBuffers(this.indexBufferObject);
             glDeleteVertexArrays(chunksVao);
         }
         /* Remember new vao and buffer objects */

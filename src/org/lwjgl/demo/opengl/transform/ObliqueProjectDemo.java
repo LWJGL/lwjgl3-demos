@@ -9,9 +9,12 @@ import org.joml2.Math;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
+import org.lwjgl.system.MemoryStack;
 
 import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
 
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.system.MemoryUtil.*;
@@ -20,9 +23,6 @@ import static org.lwjgl.system.MemoryUtil.*;
  * @author Kai Burjack
  */
 public class ObliqueProjectDemo {
-    private GLFWErrorCallback errorCallback;
-    private GLFWKeyCallback   keyCallback;
-    private GLFWFramebufferSizeCallback fbCallback;
 
     private long window;
     private int width = 200;
@@ -37,9 +37,8 @@ public class ObliqueProjectDemo {
         try {
             init();
             loop();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
-            keyCallback.free();
-            fbCallback.free();
         } finally {
             glfwTerminate();
             glfwSetErrorCallback(null).free();
@@ -47,7 +46,7 @@ public class ObliqueProjectDemo {
     }
 
     private void init() {
-        glfwSetErrorCallback(errorCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         if (!glfwInit())
             throw new IllegalStateException("Unable to initialize GLFW");
         glfwDefaultWindowHints();
@@ -56,13 +55,13 @@ public class ObliqueProjectDemo {
         window = glfwCreateWindow(width, height, "Hello Cavalier Projection", NULL, NULL);
         if (window == NULL)
             throw new RuntimeException("Failed to create the GLFW window");
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE)
                     glfwSetWindowShouldClose(window, true);
             }
         });
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             public void invoke(long window, int w, int h) {
                 if (w > 0 && h > 0) {
                     width = w;
@@ -72,10 +71,12 @@ public class ObliqueProjectDemo {
         });
         GLFWVidMode vidmode = glfwGetVideoMode(glfwGetPrimaryMonitor());
         glfwSetWindowPos(window, (vidmode.width() - width) / 2, (vidmode.height() - height) / 2);
-        int[] framebufferWidth = new int[1], framebufferHeight = new int[1];
-        glfwGetFramebufferSize(window, framebufferWidth, framebufferHeight);
-        width = framebufferWidth[0];
-        height = framebufferHeight[0];
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer size = stack.mallocInt(2);
+            glfwGetFramebufferSize(window, size.slice(0, 1), size.slice(1, 1));
+            width = size.get(0);
+            height = size.get(1);
+        }
         glfwMakeContextCurrent(window);
         glfwSwapInterval(0);
         glfwShowWindow(window);

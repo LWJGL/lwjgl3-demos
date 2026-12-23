@@ -350,7 +350,7 @@ public class HybridMagicaVoxel {
         int w, h;
         try (MemoryStack stack = stackPush()) {
             IntBuffer addr = stack.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(addr), memAddress(addr) + Integer.BYTES);
+            glfwGetFramebufferSize(window, addr.slice(0, 1), addr.slice(1, 1));
             w = addr.get(0);
             h = addr.get(1);
         }
@@ -369,13 +369,11 @@ public class HybridMagicaVoxel {
         if (!DEBUG) {
             return null;
         }
-        VkDebugUtilsMessengerCallbackEXT callback = new VkDebugUtilsMessengerCallbackEXT() {
-            public int invoke(int messageSeverity, int messageTypes, long pCallbackData, long pUserData) {
-                VkDebugUtilsMessengerCallbackDataEXT message = VkDebugUtilsMessengerCallbackDataEXT.create(pCallbackData);
-                System.err.println(message.pMessageString());
-                return 0;
-            }
-        };
+        VkDebugUtilsMessengerCallbackEXT callback = VkDebugUtilsMessengerCallbackEXT.create((messageSeverity, messageTypes, pCallbackData, pUserData) -> {
+            VkDebugUtilsMessengerCallbackDataEXT message = VkDebugUtilsMessengerCallbackDataEXT.create(pCallbackData);
+            System.err.println(message.pMessageString());
+            return 0;
+        });
         try (MemoryStack stack = stackPush()) {
             LongBuffer pMessenger = stack.mallocLong(1);
             _CHECK_(vkCreateDebugUtilsMessengerEXT(instance,
@@ -944,10 +942,10 @@ public class HybridMagicaVoxel {
 
     private static void updateFramebufferSize() {
         try (MemoryStack stack = stackPush()) {
-            long mem = stack.nmalloc(2 * Integer.BYTES);
-            nglfwGetFramebufferSize(windowAndCallbacks.window, mem, mem + Integer.BYTES);
-            windowAndCallbacks.width = memGetInt(mem);
-            windowAndCallbacks.height = memGetInt(mem + Integer.BYTES);
+            IntBuffer size = stack.mallocInt(2);
+            glfwGetFramebufferSize(windowAndCallbacks.window, size.slice(0, 1), size.slice(1, 1));
+            windowAndCallbacks.width = size.get(0);
+            windowAndCallbacks.height = size.get(1);
         }
     }
 
@@ -2231,7 +2229,7 @@ public class HybridMagicaVoxel {
                 vkCmdBindDescriptorSets(cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, rasterPipeline.pipelineLayout, 0,
                         stack.longs(rasterDescriptorSets.sets[i]), null);
                 vkCmdBindPipeline(cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, rasterPipeline.pipeline);
-                vkCmdBindVertexBuffers(cmdBuffer, 0, new long[] {geometry.positions.buffer}, new long[]{0});
+                vkCmdBindVertexBuffers(cmdBuffer, 0, stack.longs(geometry.positions.buffer), stack.longs(0L));
                 vkCmdBindIndexBuffer(cmdBuffer, geometry.indices.buffer, 0, VK_INDEX_TYPE_UINT32);
                 vkCmdDrawIndexed(cmdBuffer, geometry.numFaces * 6, 1, 0, 0, 0);
                 vkCmdEndRenderPass(cmdBuffer);

@@ -1,9 +1,9 @@
 package org.lwjgl.demo.opengl;
 
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.system.MemoryUtil.NULL;
-import static org.lwjgl.system.MemoryUtil.memAddress;
 
 import java.nio.IntBuffer;
 import java.util.BitSet;
@@ -27,11 +27,6 @@ import org.lwjgl.opengl.GL;
  * @author Kai Burjack
  */
 public class PolygonDrawer {
-    GLFWErrorCallback errorCallback;
-    GLFWKeyCallback keyCallback;
-    GLFWFramebufferSizeCallback fbCallback;
-    GLFWCursorPosCallback cpCallback;
-    GLFWMouseButtonCallback mbCallback;
 
     long window;
     int width = 800;
@@ -55,11 +50,8 @@ public class PolygonDrawer {
             init();
             loop();
 
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
-            keyCallback.free();
-            fbCallback.free();
-            cpCallback.free();
-            mbCallback.free();
         } finally {
             glfwTerminate();
             glfwSetErrorCallback(null).free();
@@ -110,7 +102,7 @@ public class PolygonDrawer {
     }
 
     void init() {
-        glfwSetErrorCallback(errorCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         if (!glfwInit())
             throw new IllegalStateException("Unable to initialize GLFW");
 
@@ -132,7 +124,7 @@ public class PolygonDrawer {
         long cursor = glfwCreateStandardCursor(GLFW.GLFW_CROSSHAIR_CURSOR);
         glfwSetCursor(window, cursor);
 
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             @Override
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE)
@@ -148,7 +140,7 @@ public class PolygonDrawer {
                 }
             }
         });
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             @Override
             public void invoke(long window, int w, int h) {
                 if (w > 0 && h > 0) {
@@ -157,7 +149,7 @@ public class PolygonDrawer {
                 }
             }
         });
-        glfwSetCursorPosCallback(window, cpCallback = new GLFWCursorPosCallback() {
+        glfwSetCursorPosCallback(window, new GLFWCursorPosCallback() {
             @Override
             public void invoke(long window, double xpos, double ypos) {
                 x = xpos;
@@ -183,7 +175,7 @@ public class PolygonDrawer {
                 }
             }
         });
-        glfwSetMouseButtonCallback(window, mbCallback = new GLFWMouseButtonCallback() {
+        glfwSetMouseButtonCallback(window, new GLFWMouseButtonCallback() {
             @Override
             public void invoke(long window, int button, int action, int mods) {
                 if (action == GLFW_PRESS && button == GLFW_MOUSE_BUTTON_LEFT) {
@@ -205,7 +197,7 @@ public class PolygonDrawer {
         glfwSetWindowPos(window, (vidmode.width() - width) / 2, (vidmode.height() - height) / 2);
 
         IntBuffer framebufferSize = BufferUtils.createIntBuffer(2);
-        nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+        glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
         fbWidth = framebufferSize.get(0);
         fbHeight = framebufferSize.get(1);
 

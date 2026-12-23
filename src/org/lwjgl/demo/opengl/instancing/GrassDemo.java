@@ -6,6 +6,7 @@ package org.lwjgl.demo.opengl.instancing;
 
 import static org.lwjgl.demo.opengl.util.DemoUtils.*;
 import static org.lwjgl.demo.util.IOUtils.*;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL.*;
 import static org.lwjgl.opengl.GL20.*;
@@ -82,16 +83,13 @@ public class GrassDemo {
     private Float4x4 vpMatrix = new Float4x4();
     private FloatBuffer mat4Buffer = BufferUtils.createFloatBuffer(4 * 4);
 
-    private GLFWErrorCallback errCallback;
-    private GLFWFramebufferSizeCallback fbCallback;
-    private GLFWKeyCallback keyCallback;
     private Callback debugProc;
     private Float2[] grassPatchPositions = new Float2[NUM_GRASS_PATCHES];
     private final FloatBuffer grassDisplacement = BufferUtils.createFloatBuffer(NUM_GRASS_PATCHES * 2);
     private long lastTime = System.nanoTime();
 
     void run() throws IOException {
-        glfwSetErrorCallback(errCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         if (!glfwInit())
             throw new IllegalStateException("Unable to initialize GLFW");
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
@@ -101,13 +99,13 @@ public class GrassDemo {
         window = glfwCreateWindow(width, height, "Hello instanced grass", NULL, NULL);
         if (window == NULL)
             throw new AssertionError("Failed to create the GLFW window");
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             public void invoke(long window, int width, int height) {
                 GrassDemo.this.width = width;
                 GrassDemo.this.height = height;
             }
         });
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (action != GLFW_RELEASE)
                     return;
@@ -120,7 +118,7 @@ public class GrassDemo {
         glfwShowWindow(window);
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -146,13 +144,12 @@ public class GrassDemo {
             render();
             glfwSwapBuffers(window);
         }
+        glfwFreeCallbacks(window);
         glfwDestroyWindow(window);
         glfwTerminate();
-        errCallback.free();
+        glfwSetErrorCallback(null).free();
         if (debugProc != null)
             debugProc.free();
-        fbCallback.free();
-        keyCallback.free();
     }
 
     private void update() {

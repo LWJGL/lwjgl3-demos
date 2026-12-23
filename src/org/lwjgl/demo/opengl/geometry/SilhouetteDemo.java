@@ -5,6 +5,7 @@
 package org.lwjgl.demo.opengl.geometry;
 
 import static org.lwjgl.demo.opengl.util.DemoUtils.createShader;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL20.*;
 import static org.lwjgl.opengl.EXTGeometryShader4.*;
@@ -23,6 +24,7 @@ import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.GLUtil;
+import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.Callback;
 
 /**
@@ -50,25 +52,14 @@ public class SilhouetteDemo {
 
     GLCapabilities caps;
     GLFWErrorCallback errCallback;
-    GLFWKeyCallback keyCallback;
-    GLFWFramebufferSizeCallback fbCallback;
     Callback debugProc;
 
     void init() throws IOException {
-        glfwSetErrorCallback(errCallback = new GLFWErrorCallback() {
-            GLFWErrorCallback delegate = GLFWErrorCallback.createPrint(System.err);
-
-            @Override
-            public void invoke(int error, long description) {
-                if (error == GLFW_VERSION_UNAVAILABLE)
-                    System.err.println("This demo requires OpenGL 2.0 or higher.");
-                delegate.invoke(error, description);
-            }
-
-            @Override
-            public void free() {
-                delegate.free();
-            }
+        errCallback = GLFWErrorCallback.createPrint(System.err);
+        glfwSetErrorCallback((error, description) -> {
+            if (error == GLFW_VERSION_UNAVAILABLE)
+                System.err.println("This demo requires OpenGL 2.0 or higher.");
+            errCallback.invoke(error, description);
         });
 
         if (!glfwInit())
@@ -85,7 +76,7 @@ public class SilhouetteDemo {
             throw new AssertionError("Failed to create the GLFW window");
         }
 
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             @Override
             public void invoke(long window, int width, int height) {
                 if (width > 0 && height > 0
@@ -96,7 +87,7 @@ public class SilhouetteDemo {
             }
         });
 
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             @Override
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (action != GLFW_RELEASE)
@@ -110,10 +101,12 @@ public class SilhouetteDemo {
 
         GLFWVidMode vidmode = glfwGetVideoMode(glfwGetPrimaryMonitor());
         glfwSetWindowPos(window, (vidmode.width() - width) / 2, (vidmode.height() - height) / 2);
-        int[] framebufferWidth = new int[1], framebufferHeight = new int[1];
-        glfwGetFramebufferSize(window, framebufferWidth, framebufferHeight);
-        width = framebufferWidth[0];
-        height = framebufferHeight[0];
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer size = stack.mallocInt(2);
+            glfwGetFramebufferSize(window, size.slice(0, 1), size.slice(1, 1));
+            width = size.get(0);
+            height = size.get(1);
+        }
         glfwMakeContextCurrent(window);
         glfwSwapInterval(0);
         glfwShowWindow(window);
@@ -244,14 +237,14 @@ public class SilhouetteDemo {
 
             if (debugProc != null)
                 debugProc.free();
-            errCallback.free();
-            keyCallback.free();
-            fbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } catch (Throwable t) {
             t.printStackTrace();
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
+            errCallback.free();
         }
     }
 

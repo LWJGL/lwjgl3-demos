@@ -7,19 +7,19 @@ package org.lwjgl.demo.bgfx;
 import org.lwjgl.bgfx.*;
 import org.lwjgl.glfw.*;
 import org.lwjgl.system.*;
-import org.lwjgl.system.libc.LibCStdio;
+import org.lwjgl.system.ffm.FFMPointer;
 
 import java.io.IOException;
+import java.lang.foreign.Linker;
+import java.lang.invoke.MethodHandles;
 import java.nio.ByteBuffer;
 
 import static org.lwjgl.bgfx.BGFX.*;
-import static org.lwjgl.bgfx.BGFXPlatform.bgfx_set_platform_data;
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.system.APIUtil.apiLog;
 import static org.lwjgl.system.MemoryUtil.*;
-import static org.lwjgl.system.Pointer.*;
-import static org.lwjgl.system.libc.LibCString.nmemmove;
+import static org.lwjgl.system.ffm.FFM.*;
 
 /**
  * Abstract base class for all bgfx examples.
@@ -27,7 +27,6 @@ import static org.lwjgl.system.libc.LibCString.nmemmove;
 abstract class Demo {
 
     private String title;
-    private int format;
 
     protected int renderer = BGFX_RENDERER_TYPE_COUNT;
     private short pciId = BGFX_PCI_ID_NONE;
@@ -55,7 +54,7 @@ abstract class Demo {
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
 
-            /* Initialize GLFW, create window, pass window handle to bgfx platform data */
+            /* Initialize GLFW and create the window */
 
             if (!glfwInit()) {
                 throw new RuntimeException("Error initializing GLFW");
@@ -70,8 +69,6 @@ abstract class Demo {
                 throw new RuntimeException("Error creating GLFW window");
             }
 
-            glfwSetFramebufferSizeCallback(window, this::resize);
-
             glfwSetKeyCallback(window, (windowHnd, key, scancode, action, mods) -> {
                 if (action != GLFW_RELEASE) {
                     return;
@@ -83,29 +80,6 @@ abstract class Demo {
                         break;
                 }
             });
-
-            BGFXPlatformData platformData = BGFXPlatformData.calloc(stack);
-
-            switch (Platform.get()) {
-                case LINUX:
-                    platformData.ndt(GLFWNativeX11.glfwGetX11Display());
-                    platformData.nwh(GLFWNativeX11.glfwGetX11Window(window));
-                    break;
-                case MACOSX:
-                    platformData.ndt(NULL);
-                    platformData.nwh(GLFWNativeCocoa.glfwGetCocoaWindow(window));
-                    break;
-                case WINDOWS:
-                    platformData.ndt(NULL);
-                    platformData.nwh(GLFWNativeWin32.glfwGetWin32Window(window));
-                    break;
-            }
-
-            platformData.context(NULL);
-            platformData.backBuffer(NULL);
-            platformData.backBufferDS(NULL);
-
-            bgfx_set_platform_data(platformData);
 
             BGFXDemoUtil.reportSupportedRenderers();
 
@@ -119,16 +93,30 @@ abstract class Demo {
                 .deviceId((short)0)
                 .callback(useCallbacks ? createCallbacks(stack) : null)
                 .allocator(useCustomAllocator ? createAllocator(stack) : null)
-                .resolution(it -> it
-                    .width(width)
-                    .height(height)
-                    .reset(reset));
+                .reset(reset);
+
+            BGFXSwapChain swapChain = init.swapChain().width(width).height(height);
+            switch (glfwGetPlatform()) {
+                case GLFW_PLATFORM_X11 -> swapChain.ndt(GLFWNativeX11.glfwGetX11Display()).nwh(GLFWNativeX11.glfwGetX11Window(window));
+                case GLFW_PLATFORM_WAYLAND -> {
+                    init.platformData().type(BGFX_NATIVE_WINDOW_HANDLE_TYPE_WAYLAND);
+                    swapChain.ndt(GLFWNativeWayland.glfwGetWaylandDisplay()).nwh(GLFWNativeWayland.glfwGetWaylandWindow(window));
+                }
+                case GLFW_PLATFORM_COCOA -> swapChain.nwh(GLFWNativeCocoa.glfwGetCocoaWindow(window));
+                case GLFW_PLATFORM_WIN32 -> swapChain.nwh(GLFWNativeWin32.glfwGetWin32Window(window));
+            }
 
             if (!bgfx_init(init)) {
                 throw new RuntimeException("Error initializing bgfx renderer");
             }
 
-            format = init.resolution().formatColor();
+            glfwSetFramebufferSizeCallback(window, (win, w, h) -> {
+                if (w > 0 && h > 0) {
+                    width = w;
+                    height = h;
+                    bgfx_reset(reset, swapChain.width(w).height(h));
+                }
+            });
 
             if (renderer == BGFX_RENDERER_TYPE_COUNT) {
                 renderer = bgfx_get_renderer_type();
@@ -143,7 +131,7 @@ abstract class Demo {
 
             BGFXDemoUtil.configure(renderer);
 
-            bgfx_set_debug(debug);
+            bgfx_set_debug(debug, BGFX_INVALID_HANDLE, 1);
 
             bgfx_set_view_clear(0,
                     BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH,
@@ -177,7 +165,7 @@ abstract class Demo {
 
                 double time = (now - startTime) / freq;
 
-                bgfx_set_view_rect(0, 0, 0, width, height);
+                bgfx_set_view_rect(0, 0, 0, width, height, 0.0f, 1.0f);
 
                 bgfx_dbg_text_clear(0, false);
 
@@ -223,6 +211,9 @@ abstract class Demo {
             if (hasArg(args, "mtl")) {
                 renderer = BGFX_RENDERER_TYPE_METAL;
             }
+        } else if (Platform.get() == Platform.LINUX) {
+            // bgfx may auto-select Vulkan, but these demos only ship GLSL shaders on Linux.
+            renderer = BGFX_RENDERER_TYPE_OPENGL;
         }
 
         if (hasArg(args, "amd")) {
@@ -249,18 +240,20 @@ abstract class Demo {
         return false;
     }
 
-    private void resize(long window, int width, int height) {
-        this.width = width;
-        this.height = height;
-        bgfx_reset(width, height, reset, format);
-    }
-
     protected int getWindowWidth() {
         return width;
     }
 
     protected int getWindowHeight() {
         return height;
+    }
+
+    private interface LibC {
+        LibC INSTANCE = ffmGenerate(LibC.class, ffmConfigBuilder(MethodHandles.lookup())
+                .withSymbolLookup(Linker.nativeLinker().defaultLookup()).build());
+
+        int vsnprintf(@FFMPointer long buffer, long size, @FFMPointer long format, @FFMPointer long args);
+        @FFMPointer long memmove(@FFMPointer long dst, @FFMPointer long src, long size);
     }
 
     private static BGFXCallbackInterface createCallbacks(MemoryStack stack) {
@@ -270,58 +263,28 @@ abstract class Demo {
                     if (_code == BGFX_FATAL_DEBUG_CHECK) {
                         System.out.println("BREAK"); // set debugger breakpoint
                     } else {
-                        throw new RuntimeException("Fatal error " + _code + ": " + memASCII(_str));
+                        System.err.println("Fatal error " + _code + ": " + memUTF8(_str));
                     }
                 })
                 .trace_vargs((_this, _filePath, _line, _format, _argList) -> {
                     try (MemoryStack frame = MemoryStack.stackPush()) {
-                        String filePath = (_filePath != NULL) ? memUTF8(_filePath) : "[n/a]";
-
-                        ByteBuffer buffer = frame.malloc(128); // arbitary size to store formatted message
-                        int length = LibCStdio.nvsnprintf(memAddress(buffer), buffer.remaining(), _format, _argList);
-
-                        if (length > 0) {
-                            String message = memASCII(buffer, length - 1); // bgfx log messages are terminated with the newline character
-                            apiLog("bgfx: [" + filePath + " (" + _line + ")] - " + message);
-                        } else {
-                            apiLog("bgfx: [" + filePath + " (" + _line + ")] - error: unable to format output: " + memASCII(_format));
-                        }
+                        String filePath = _filePath != NULL ? memUTF8(_filePath) : "[n/a]";
+                        ByteBuffer buffer = frame.malloc(1024);
+                        int length = LibC.INSTANCE.vsnprintf(memAddress(buffer), buffer.remaining(), _format, _argList);
+                        // vsnprintf returns the required length, even when the message was truncated.
+                        String message = length < 0 ? memUTF8(_format) : memUTF8(buffer, Math.min(length, buffer.remaining() - 1));
+                        apiLog("bgfx: [" + filePath + " (" + _line + ")] - " + message.stripTrailing());
                     }
                 })
-                .profiler_begin((_this, _name, _abgr, _filePath, _line) -> {
-
-                })
-                .profiler_begin_literal((_this, _name, _abgr, _filePath, _line) -> {
-
-                })
-                .profiler_end(_this -> {
-
-                })
-                .cache_read_size((_this, _id) -> 0)
-                .cache_read((_this, _id, _data, _size) -> false)
-                .cache_write((_this, _id, _data, _size) -> {
-
-                })
-                .screen_shot((_this, _filePath, _width, _height, _pitch, _format, _data, _size, _yflip) -> {
-
-                })
-                .capture_begin((_this, _width, _height, _pitch, _format, _yflip) -> {
-
-                })
-                .capture_end(_this -> {
-
-                })
-                .capture_frame((_this, _data, _size) -> {
-
-                })
+                .screen_shot((_this, _filePath, _width, _height, _pitch, _format, _data, _size, _yflip) -> {})
             );
     }
 
     private static void freeCallbacks(BGFXInit init) {
-        long base = init.callback().vtbl().address();
-        for (int i = BGFXCallbackVtbl.FATAL; i < BGFXCallbackVtbl.SIZEOF; i += POINTER_SIZE) {
-            Callback.free(memGetAddress(base + i));
-        }
+        BGFXCallbackVtbl vtbl = init.callback().vtbl();
+        vtbl.fatal().free();
+        vtbl.trace_vargs().free();
+        vtbl.screen_shot().free();
     }
 
     private static long NATURAL_ALIGNMENT = 8L;
@@ -380,7 +343,7 @@ abstract class Demo {
             return pointer;
         }
 
-        nmemmove(aligned, ptr + offset, size);
+        LibC.INSTANCE.memmove(aligned, ptr + offset, size);
         memPutInt(aligned - Integer.BYTES, (int)(aligned - ptr));
         return aligned;
     }

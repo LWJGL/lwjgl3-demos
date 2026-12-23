@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.IntBuffer;
 
 import static java.lang.Math.*;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL43C.*;
 import static org.lwjgl.system.MemoryUtil.*;
@@ -154,11 +155,6 @@ public class Tutorial2 {
      * All the GLFW callbacks we use to detect certain events, such as keyboard and
      * mouse events or window resize events.
      */
-    private GLFWErrorCallback errCallback;
-    private GLFWKeyCallback keyCallback;
-    private GLFWFramebufferSizeCallback fbCallback;
-    private GLFWCursorPosCallback cpCallback;
-    private GLFWMouseButtonCallback mbCallback;
 
     /*
      * LWJGL's OpenGL debug callback object, which will get notified by OpenGL about
@@ -174,7 +170,7 @@ public class Tutorial2 {
          * Set a GLFW error callback to be notified about any error messages GLFW
          * generates.
          */
-        glfwSetErrorCallback(errCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         /*
          * Initialize GLFW itself.
          */
@@ -201,7 +197,7 @@ public class Tutorial2 {
 
         /* And set some GLFW callbacks to get notified about events. */
 
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (action != GLFW_RELEASE)
                     return;
@@ -216,7 +212,7 @@ public class Tutorial2 {
          * by resizing the window), in order to recreate our own ray tracer framebuffer
          * texture.
          */
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             public void invoke(long window, int width, int height) {
                 if (width > 0 && height > 0 && (Tutorial2.this.width != width || Tutorial2.this.height != height)) {
                     Tutorial2.this.width = width;
@@ -231,7 +227,7 @@ public class Tutorial2 {
             }
         });
 
-        glfwSetCursorPosCallback(window, cpCallback = new GLFWCursorPosCallback() {
+        glfwSetCursorPosCallback(window, new GLFWCursorPosCallback() {
             @Override
             public void invoke(long window, double x, double y) {
                 Tutorial2.this.mouseX = (float) x;
@@ -245,7 +241,7 @@ public class Tutorial2 {
             }
         });
 
-        glfwSetMouseButtonCallback(window, mbCallback = new GLFWMouseButtonCallback() {
+        glfwSetMouseButtonCallback(window, new GLFWMouseButtonCallback() {
             public void invoke(long window, int button, int action, int mods) {
                 if (action == GLFW_PRESS) {
                     Tutorial2.this.mouseDownX = Tutorial2.this.mouseX;
@@ -270,7 +266,7 @@ public class Tutorial2 {
          */
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -593,14 +589,11 @@ public class Tutorial2 {
             loop();
             if (debugProc != null)
                 debugProc.free();
-            errCallback.free();
-            keyCallback.free();
-            fbCallback.free();
-            cpCallback.free();
-            mbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
         }
     }
 

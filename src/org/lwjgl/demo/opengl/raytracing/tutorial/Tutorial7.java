@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.zip.ZipInputStream;
 
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL43C.*;
 import static org.lwjgl.system.MemoryUtil.*;
@@ -268,11 +269,6 @@ public class Tutorial7 {
      * All the GLFW callbacks we use to detect certain events, such as keyboard and
      * mouse events or window resize events.
      */
-    private GLFWErrorCallback errCallback;
-    private GLFWKeyCallback keyCallback;
-    private GLFWFramebufferSizeCallback fbCallback;
-    private GLFWCursorPosCallback cpCallback;
-    private GLFWMouseButtonCallback mbCallback;
 
     /*
      * LWJGL's OpenGL debug callback object, which will get notified by OpenGL about
@@ -288,7 +284,7 @@ public class Tutorial7 {
          * Set a GLFW error callback to be notified about any error messages GLFW
          * generates.
          */
-        glfwSetErrorCallback(errCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         /*
          * Initialize GLFW itself.
          */
@@ -319,7 +315,7 @@ public class Tutorial7 {
         System.out.println("Move the mouse to look around.");
 
         /* And set some GLFW callbacks to get notified about events. */
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (key == GLFW_KEY_ESCAPE && action != GLFW_RELEASE)
                     glfwSetWindowShouldClose(window, true);
@@ -334,7 +330,7 @@ public class Tutorial7 {
          * by resizing the window), in order to recreate our own ray tracer framebuffer
          * texture.
          */
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             public void invoke(long window, int width, int height) {
                 if (width > 0 && height > 0 && (Tutorial7.this.width != width || Tutorial7.this.height != height)) {
                     Tutorial7.this.width = width;
@@ -345,7 +341,7 @@ public class Tutorial7 {
             }
         });
 
-        glfwSetCursorPosCallback(window, cpCallback = new GLFWCursorPosCallback() {
+        glfwSetCursorPosCallback(window, new GLFWCursorPosCallback() {
             @Override
             public void invoke(long window, double x, double y) {
                 if (mouseDown) {
@@ -360,7 +356,7 @@ public class Tutorial7 {
             }
         });
 
-        glfwSetMouseButtonCallback(window, mbCallback = new GLFWMouseButtonCallback() {
+        glfwSetMouseButtonCallback(window, new GLFWMouseButtonCallback() {
             public void invoke(long window, int button, int action, int mods) {
                 if (action == GLFW_PRESS) {
                     Tutorial7.this.mouseDown = true;
@@ -383,7 +379,7 @@ public class Tutorial7 {
          */
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -920,19 +916,19 @@ public class Tutorial7 {
          * Prepare query objects to retrieve the GPU timestamp, which we will use to
          * measure the time it takes the compute shader to execute.
          */
-        int q0 = ARBOcclusionQuery.glGenQueriesARB();
-        int q1 = ARBOcclusionQuery.glGenQueriesARB();
-        ARBTimerQuery.glQueryCounter(q0, ARBTimerQuery.GL_TIMESTAMP);
+        int q0 = glGenQueries();
+        int q1 = glGenQueries();
+        glQueryCounter(q0, GL_TIMESTAMP);
         /* Execute the shader. */
         glDispatchCompute(numGroupsX, numGroupsY, 1);
         /* Measure the time. */
-        ARBTimerQuery.glQueryCounter(q1, ARBTimerQuery.GL_TIMESTAMP);
-        while (ARBOcclusionQuery.glGetQueryObjectiARB(q0, ARBOcclusionQuery.GL_QUERY_RESULT_AVAILABLE_ARB) == 0
-                || ARBOcclusionQuery.glGetQueryObjectiARB(q1, ARBOcclusionQuery.GL_QUERY_RESULT_AVAILABLE_ARB) == 0) {
+        glQueryCounter(q1, GL_TIMESTAMP);
+        while (glGetQueryObjecti(q0, GL_QUERY_RESULT_AVAILABLE) == 0
+                || glGetQueryObjecti(q1, GL_QUERY_RESULT_AVAILABLE) == 0) {
             /* Wait until results are available. */
         }
-        long time1 = ARBTimerQuery.glGetQueryObjectui64(q0, ARBOcclusionQuery.GL_QUERY_RESULT_ARB);
-        long time2 = ARBTimerQuery.glGetQueryObjectui64(q1, ARBOcclusionQuery.GL_QUERY_RESULT_ARB);
+        long time1 = glGetQueryObjectui64(q0, GL_QUERY_RESULT);
+        long time2 = glGetQueryObjectui64(q1, GL_QUERY_RESULT);
         float factor = (float) frame / (frame + 1);
         avgTime = (1.0f - factor) * avgTime + factor * (time2 - time1);
         frame++;
@@ -941,8 +937,8 @@ public class Tutorial7 {
             lastTime = System.nanoTime();
             frame = 0;
         }
-        ARBOcclusionQuery.glDeleteQueriesARB(q0);
-        ARBOcclusionQuery.glDeleteQueriesARB(q1);
+        glDeleteQueries(q0);
+        glDeleteQueries(q1);
         /*
          * Synchronize all writes to the framebuffer image before we let OpenGL source
          * texels from it afterwards when rendering the final image with the full-screen
@@ -1032,14 +1028,11 @@ public class Tutorial7 {
             loop();
             if (debugProc != null)
                 debugProc.free();
-            errCallback.free();
-            keyCallback.free();
-            fbCallback.free();
-            cpCallback.free();
-            mbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
         }
     }
 

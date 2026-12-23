@@ -145,7 +145,7 @@ public class VoxelLightmapping2 {
     private void queryFramebufferSizeForHiDPI() {
         try (MemoryStack frame = stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -255,9 +255,12 @@ public class VoxelLightmapping2 {
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lightmapTexture, 0);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, blendIndexTexture, 0);
-        glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1 });
-        glClearBufferfv(GL_COLOR, 0, new float[4]);
-        glClearBufferfv(GL_COLOR, 1, new float[4]);
+        try (MemoryStack stack = stackPush()) {
+            glDrawBuffers(stack.ints(GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1));
+            FloatBuffer zero = stack.callocFloat(4);
+            glClearBufferfv(GL_COLOR, 0, zero);
+            glClearBufferfv(GL_COLOR, 1, zero);
+        }
         int fboStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         if (fboStatus != GL_FRAMEBUFFER_COMPLETE) {
             throw new AssertionError("Could not create FBO: " + fboStatus);
@@ -429,7 +432,9 @@ public class VoxelLightmapping2 {
         memFree(lightmapCoords);
         memFree(indices);
         glBindVertexArray(0);
-        glDeleteBuffers(new int[] {positionsAndTypesBufferObject, sidesAndOffsetsBufferObject, lightmapCoordsBufferObject, indicesBufferObject});
+        try (MemoryStack stack = stackPush()) {
+            glDeleteBuffers(stack.ints(positionsAndTypesBufferObject, sidesAndOffsetsBufferObject, lightmapCoordsBufferObject, indicesBufferObject));
+        }
     }
 
     private int setupIndices(ShortBuffer indices) {

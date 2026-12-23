@@ -12,6 +12,7 @@ import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
 import java.nio.IntBuffer;
 
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.system.MemoryUtil.*;
@@ -23,14 +24,11 @@ public class SimpleProceduralTextureDemo {
     int height = 768;
 
     GLCapabilities caps;
-    GLFWErrorCallback errCallback;
-    GLFWKeyCallback keyCallback;
-    GLFWFramebufferSizeCallback fbCallback;
     Callback debugProc;
     boolean isCrappyIntel;
 
     private void init() {
-        glfwSetErrorCallback(errCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
 
         if (!glfwInit())
             throw new IllegalStateException("Unable to initialize GLFW");
@@ -43,7 +41,7 @@ public class SimpleProceduralTextureDemo {
         if (window == NULL) {
             throw new AssertionError("Failed to create the GLFW window");
         }
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             @Override
             public void invoke(long window, int width, int height) {
                 if (width > 0 && height > 0 && (SimpleProceduralTextureDemo.this.width != width || SimpleProceduralTextureDemo.this.height != height)) {
@@ -52,7 +50,7 @@ public class SimpleProceduralTextureDemo {
                 }
             }
         });
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             @Override
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (action != GLFW_RELEASE)
@@ -71,7 +69,7 @@ public class SimpleProceduralTextureDemo {
 
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -138,14 +136,13 @@ public class SimpleProceduralTextureDemo {
                 debugProc.free();
             }
 
-            errCallback.free();
-            keyCallback.free();
-            fbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } catch (Throwable t) {
             t.printStackTrace();
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
         }
     }
 

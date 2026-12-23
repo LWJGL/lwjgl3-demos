@@ -16,6 +16,7 @@ import org.joml2.Float3;
 import java.io.IOException;
 import java.nio.IntBuffer;
 
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33C.*;
 import static org.lwjgl.system.MemoryUtil.*;
@@ -130,12 +131,6 @@ public class Tutorial5 {
      * All the GLFW callbacks we use to detect certain events, such as keyboard and
      * mouse events or window resize events.
      */
-    private GLFWErrorCallback errCallback;
-    private GLFWKeyCallback keyCallback;
-    private GLFWCharCallback charCallback;
-    private GLFWFramebufferSizeCallback fbCallback;
-    private GLFWCursorPosCallback cpCallback;
-    private GLFWMouseButtonCallback mbCallback;
 
     /*
      * LWJGL's OpenGL debug callback object, which will get notified by OpenGL about
@@ -151,7 +146,7 @@ public class Tutorial5 {
          * Set a GLFW error callback to be notified about any error messages GLFW
          * generates.
          */
-        glfwSetErrorCallback(errCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         /*
          * Initialize GLFW itself.
          */
@@ -189,7 +184,7 @@ public class Tutorial5 {
         System.out.println("Move the mouse to look around.");
 
         /* And set some GLFW callbacks to get notified about events. */
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (key == GLFW_KEY_ESCAPE && action != GLFW_RELEASE)
                     glfwSetWindowShouldClose(window, true);
@@ -253,7 +248,7 @@ public class Tutorial5 {
          * every keyboard has a numpad. So, we let GLFW tell us which characters got
          * typed instead. ('=' is the '+' key without Shift on a US keyboard.)
          */
-        glfwSetCharCallback(window, charCallback = new GLFWCharCallback() {
+        glfwSetCharCallback(window, new GLFWCharCallback() {
             public void invoke(long window, int codepoint) {
                 if (codepoint == '+' || codepoint == '=')
                     changeSpecularFactor(0.1f);
@@ -267,7 +262,7 @@ public class Tutorial5 {
          * by resizing the window), in order to recreate our own ray tracer framebuffer
          * texture.
          */
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             public void invoke(long window, int width, int height) {
                 if (width > 0 && height > 0 && (Tutorial5.this.width != width || Tutorial5.this.height != height)) {
                     Tutorial5.this.width = width;
@@ -282,7 +277,7 @@ public class Tutorial5 {
             }
         });
 
-        glfwSetCursorPosCallback(window, cpCallback = new GLFWCursorPosCallback() {
+        glfwSetCursorPosCallback(window, new GLFWCursorPosCallback() {
             @Override
             public void invoke(long window, double x, double y) {
                 if (mouseDown) {
@@ -301,7 +296,7 @@ public class Tutorial5 {
             }
         });
 
-        glfwSetMouseButtonCallback(window, mbCallback = new GLFWMouseButtonCallback() {
+        glfwSetMouseButtonCallback(window, new GLFWMouseButtonCallback() {
             public void invoke(long window, int button, int action, int mods) {
                 if (action == GLFW_PRESS) {
                     Tutorial5.this.mouseDown = true;
@@ -324,7 +319,7 @@ public class Tutorial5 {
          */
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -469,10 +464,12 @@ public class Tutorial5 {
             for (int x = -2; x <= 2; x++, i++)
                 glUniform2i(offsetUniform + i, x, y);
         /* B3^T x B3 */
-        glUniform1fv(kernelUniform, new float[] { 1.0f / 256.0f, 1.0f / 64.0f, 3.0f / 128.0f, 1.0f / 64.0f,
-                1.0f / 256.0f, 1.0f / 64.0f, 1.0f / 16.0f, 3.0f / 32.0f, 1.0f / 16.0f, 1.0f / 64.0f, 3.0f / 128.0f,
-                3.0f / 32.0f, 9.0f / 64.0f, 3.0f / 32.0f, 3.0f / 128.0f, 1.0f / 64.0f, 1.0f / 16.0f, 3.0f / 32.0f,
-                1.0f / 16.0f, 1.0f / 64.0f, 1.0f / 256.0f, 1.0f / 64.0f, 3.0f / 128.0f, 1.0f / 64.0f, 1.0f / 256.0f });
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            glUniform1fv(kernelUniform, stack.floats(1.0f / 256.0f, 1.0f / 64.0f, 3.0f / 128.0f, 1.0f / 64.0f,
+                    1.0f / 256.0f, 1.0f / 64.0f, 1.0f / 16.0f, 3.0f / 32.0f, 1.0f / 16.0f, 1.0f / 64.0f, 3.0f / 128.0f,
+                    3.0f / 32.0f, 9.0f / 64.0f, 3.0f / 32.0f, 3.0f / 128.0f, 1.0f / 64.0f, 1.0f / 16.0f, 3.0f / 32.0f,
+                    1.0f / 16.0f, 1.0f / 64.0f, 1.0f / 256.0f, 1.0f / 64.0f, 3.0f / 128.0f, 1.0f / 64.0f, 1.0f / 256.0f));
+        }
         glUseProgram(0);
     }
 
@@ -574,7 +571,9 @@ public class Tutorial5 {
         /*
          * The i-th fragment shader output will be written to the i-th draw buffer.
          */
-        glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2 });
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            glDrawBuffers(stack.ints(GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2));
+        }
         int status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         if (status != GL_FRAMEBUFFER_COMPLETE)
             throw new AssertionError("Framebuffer is not complete: " + status);
@@ -983,15 +982,11 @@ public class Tutorial5 {
             loop();
             if (debugProc != null)
                 debugProc.free();
-            errCallback.free();
-            keyCallback.free();
-            charCallback.free();
-            fbCallback.free();
-            cpCallback.free();
-            mbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
         }
     }
 

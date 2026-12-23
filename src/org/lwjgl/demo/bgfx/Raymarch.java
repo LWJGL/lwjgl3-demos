@@ -141,11 +141,11 @@ public class Raymarch extends Demo {
 
     @Override
     protected void frame(float time, float frameTime) {
-        bgfx_set_view_rect(1, 0, 0, getWindowWidth(), getWindowHeight());
+        bgfx_set_view_rect(1, 0, 0, getWindowWidth(), getWindowHeight(), 0.0f, 1.0f);
 
-        bgfx_dbg_text_printf(0, 1, 0x4f, "bgfx/examples/03-raymarch");
-        bgfx_dbg_text_printf(0, 2, 0x6f, "Description: Updating shader uniforms.");
-        bgfx_dbg_text_printf(0, 3, 0x0f, String.format("Frame: % 7.3f[ms]", frameTime));
+        BGFXDemoUtil.debugText(0, 1, 0x4f, "bgfx/examples/03-raymarch");
+        BGFXDemoUtil.debugText(0, 2, 0x6f, "Description: Updating shader uniforms.");
+        BGFXDemoUtil.debugText(0, 3, 0x0f, String.format("Frame: % 7.3f[ms]", frameTime));
 
         view = BGFXDemoUtil.lookAt(new Float3(0.0f, 0.0f, 0.0f), new Float3(0.0f, 0.0f, -15.0f));
         proj = BGFXDemoUtil.perspective(60.0f, getWindowWidth(), getWindowHeight(), 0.1f, 100.0f);

@@ -5,6 +5,7 @@
 package org.lwjgl.demo.opengl.fbo;
 
 import static org.lwjgl.demo.opengl.util.DemoUtils.createShader;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL20.*;
 import static org.lwjgl.system.MemoryUtil.*;
@@ -73,25 +74,14 @@ public class EdgeShaderDemo20 {
 
     GLCapabilities caps;
     GLFWErrorCallback errCallback;
-    GLFWKeyCallback keyCallback;
-    GLFWFramebufferSizeCallback fbCallback;
     Callback debugProc;
 
     void init() throws IOException {
-        glfwSetErrorCallback(errCallback = new GLFWErrorCallback() {
-            GLFWErrorCallback delegate = GLFWErrorCallback.createPrint(System.err);
-
-            @Override
-            public void invoke(int error, long description) {
-                if (error == GLFW_VERSION_UNAVAILABLE)
-                    System.err.println("This demo requires OpenGL 2.0 or higher.");
-                delegate.invoke(error, description);
-            }
-
-            @Override
-            public void free() {
-                delegate.free();
-            }
+        errCallback = GLFWErrorCallback.createPrint(System.err);
+        glfwSetErrorCallback((error, description) -> {
+            if (error == GLFW_VERSION_UNAVAILABLE)
+                System.err.println("This demo requires OpenGL 2.0 or higher.");
+            errCallback.invoke(error, description);
         });
 
         if (!glfwInit())
@@ -111,7 +101,7 @@ public class EdgeShaderDemo20 {
         System.out.println("Press letter 'O' to toggle between outline/edges.");
         System.out.println("Press spacebar to show/hide edges.");
 
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             @Override
             public void invoke(long window, int width, int height) {
                 if (width > 0 && height > 0
@@ -123,7 +113,7 @@ public class EdgeShaderDemo20 {
             }
         });
 
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             @Override
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (action != GLFW_RELEASE)
@@ -143,7 +133,7 @@ public class EdgeShaderDemo20 {
         glfwSetWindowPos(window, (vidmode.width() - width) / 2, (vidmode.height() - height) / 2);
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
@@ -419,14 +409,14 @@ public class EdgeShaderDemo20 {
                 debugProc.free();
             }
 
-            errCallback.free();
-            keyCallback.free();
-            fbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } catch (Throwable t) {
             t.printStackTrace();
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
+            errCallback.free();
         }
     }
 

@@ -5,6 +5,7 @@
 package org.lwjgl.demo.opengl.transform;
 
 import static org.lwjgl.demo.util.IOUtils.ioResourceToByteBuffer;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.system.MemoryStack.stackPush;
@@ -45,10 +46,12 @@ public class OrientedQuads {
       width = w;
       height = h;
     });
-    int[] framebufferWidth = new int[1], framebufferHeight = new int[1];
-    glfwGetFramebufferSize(window, framebufferWidth, framebufferHeight);
-    width = framebufferWidth[0];
-    height = framebufferHeight[0];
+    try (MemoryStack stack = stackPush()) {
+      IntBuffer size = stack.mallocInt(2);
+      glfwGetFramebufferSize(window, size.slice(0, 1), size.slice(1, 1));
+      width = size.get(0);
+      height = size.get(1);
+    }
     glfwMakeContextCurrent(window);
     glfwShowWindow(window);
     GL.createCapabilities();
@@ -129,6 +132,9 @@ public class OrientedQuads {
       glfwSwapBuffers(window);
       glfwPollEvents();
     }
+    glfwFreeCallbacks(window);
+    glfwDestroyWindow(window);
+    glfwTerminate();
   }
 
   private static void renderQuad() {

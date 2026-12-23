@@ -10,6 +10,7 @@ import static org.lwjgl.vulkan.KHRSwapchain.*;
 import static org.lwjgl.vulkan.KHRSurface.*;
 import static org.lwjgl.vulkan.VK10.*;
 import static org.lwjgl.demo.vulkan.VKUtil.*;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.glfw.GLFWVulkan.*;
 
@@ -1218,12 +1219,11 @@ public class TwoRotatingTrianglesDemo {
 
         // Create the Vulkan instance
         final VkInstance instance = createInstance(requiredExtensions);
-        final VkDebugReportCallbackEXT debugCallback = new VkDebugReportCallbackEXT() {
-            public int invoke(int flags, int objectType, long object, long location, int messageCode, long pLayerPrefix, long pMessage, long pUserData) {
-                System.err.println("ERROR OCCURED: " + VkDebugReportCallbackEXT.getString(pMessage));
-                return 0;
-            }
-        };
+        final VkDebugReportCallbackEXT debugCallback = VkDebugReportCallbackEXT.create(
+                (flags, objectType, object, location, messageCode, pLayerPrefix, pMessage, pUserData) -> {
+                    System.err.println("ERROR OCCURRED: " + VkDebugReportCallbackEXT.getString(pMessage));
+                    return 0;
+                });
         final long debugCallbackHandle = setupDebugging(instance, VK_DEBUG_REPORT_ERROR_BIT_EXT | VK_DEBUG_REPORT_WARNING_BIT_EXT, debugCallback);
         final VkPhysicalDevice physicalDevice = getFirstPhysicalDevice(instance);
         final DeviceAndGraphicsQueueFamily deviceAndGraphicsQueueFamily = createDeviceAndGetGraphicsQueueFamily(physicalDevice);
@@ -1236,8 +1236,7 @@ public class TwoRotatingTrianglesDemo {
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
         long window = glfwCreateWindow(800, 600, "GLFW Vulkan Demo", NULL, NULL);
-        GLFWKeyCallback keyCallback;
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (action != GLFW_RELEASE)
                     return;
@@ -1308,7 +1307,7 @@ public class TwoRotatingTrianglesDemo {
         final SwapchainRecreator swapchainRecreator = new SwapchainRecreator();
 
         // Handle canvas resize
-        GLFWFramebufferSizeCallback framebufferSizeCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             public void invoke(long window, int width, int height) {
                 if (width <= 0 || height <= 0)
                     return;
@@ -1316,8 +1315,7 @@ public class TwoRotatingTrianglesDemo {
                 TwoRotatingTrianglesDemo.width = width;
                 TwoRotatingTrianglesDemo.height = height;
             }
-        };
-        glfwSetFramebufferSizeCallback(window, framebufferSizeCallback);
+        });
         glfwShowWindow(window);
 
         // Pre-allocate everything needed in the render loop
@@ -1421,9 +1419,9 @@ public class TwoRotatingTrianglesDemo {
         memFree(pCommandBuffers);
 
         vkDestroyDebugReportCallbackEXT(instance, debugCallbackHandle, null);
+        debugCallback.free();
 
-        framebufferSizeCallback.free();
-        keyCallback.free();
+        glfwFreeCallbacks(window);
         glfwDestroyWindow(window);
         glfwTerminate();
 

@@ -21,6 +21,7 @@ import java.util.*;
 
 import static org.lwjgl.demo.opengl.util.DemoUtils.*;
 import static org.lwjgl.demo.util.IOUtils.*;
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33C.*;
 import static org.lwjgl.system.MemoryUtil.*;
@@ -260,17 +261,11 @@ public class Tutorial8 {
     /*
      * GLFW callbacks.
      */
-    private GLFWErrorCallback errCallback;
-    private GLFWKeyCallback keyCallback;
-    private GLFWFramebufferSizeCallback fbCallback;
-    private GLFWCursorPosCallback cpCallback;
-    private GLFWMouseButtonCallback mbCallback;
     private Callback debugProc;
     private GLCapabilities caps;
 
     private void init() throws IOException {
-        glfwSetErrorCallback(
-                errCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         if (!glfwInit())
             throw new IllegalStateException("Unable to initialize GLFW");
         /*
@@ -292,7 +287,7 @@ public class Tutorial8 {
         System.out.println("Press WSAD to move around in the scene.");
         System.out.println("Hold down left shift to move faster.");
         System.out.println("Move the mouse to look around.");
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             @Override
             public void invoke(long window, int key, int scancode, int action,
                     int mods) {
@@ -304,7 +299,7 @@ public class Tutorial8 {
             }
         });
         glfwSetFramebufferSizeCallback(window,
-                fbCallback = new GLFWFramebufferSizeCallback() {
+                new GLFWFramebufferSizeCallback() {
                     @Override
                     public void invoke(long window, int width, int height) {
                         if (width > 0 && height > 0 && (windowWidth != width
@@ -316,7 +311,7 @@ public class Tutorial8 {
                     }
                 });
         glfwSetCursorPosCallback(window,
-                cpCallback = new GLFWCursorPosCallback() {
+                new GLFWCursorPosCallback() {
                     @Override
                     public void invoke(long window, double x, double y) {
                         if (mouseDown) {
@@ -332,7 +327,7 @@ public class Tutorial8 {
                     }
                 });
         glfwSetMouseButtonCallback(window,
-                mbCallback = new GLFWMouseButtonCallback() {
+                new GLFWMouseButtonCallback() {
                     @Override
                     public void invoke(long window, int button, int action,
                             int mods) {
@@ -359,8 +354,7 @@ public class Tutorial8 {
          */
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize),
-                    memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             windowWidth = framebufferSize.get(0);
             windowHeight = framebufferSize.get(1);
         }
@@ -537,20 +531,20 @@ public class Tutorial8 {
      * Create all render targets/textures.
      */
     private void createFramebufferTextures() {
-        glGenTextures(this.colorTextures);
-        glGenTextures(this.viewDepthTextures);
-        glGenTextures(this.filterTextures);
         /*
          * Create textures for alternating current/previous render targets.
          */
         for (int i = 0; i < 2; i++) {
+            colorTextures[i] = glGenTextures();
             glBindTexture(GL_TEXTURE_2D, colorTextures[i]);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F,
                     windowWidth / fbSizeScale, windowHeight / fbSizeScale, 0,
                     GL_RGBA, GL_FLOAT, 0L);
+            viewDepthTextures[i] = glGenTextures();
             glBindTexture(GL_TEXTURE_2D, viewDepthTextures[i]);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, windowWidth / fbSizeScale,
                     windowHeight / fbSizeScale, 0, GL_RED, GL_FLOAT, 0L);
+            filterTextures[i] = glGenTextures();
             glBindTexture(GL_TEXTURE_2D, filterTextures[i]);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F,
                     windowWidth / fbSizeScale, windowHeight / fbSizeScale, 0,
@@ -696,9 +690,11 @@ public class Tutorial8 {
         /*
          * Generate a simple 3x3 Gaussian kernel for the filter weights.
          */
-        float[] weights = new float[9];
-        Convolution.gaussianKernel(3, 3, 2.0f, weights);
-        glUniform1fv(filterKernelUniform, weights);
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer weights = stack.mallocFloat(9);
+            Convolution.gaussianKernel(3, 3, 2.0f, weights);
+            glUniform1fv(filterKernelUniform, weights);
+        }
         glUseProgram(0);
     }
 
@@ -737,9 +733,12 @@ public class Tutorial8 {
     private void resizeFramebuffer() {
         glDeleteFramebuffers(fbo);
         glDeleteRenderbuffers(depthBuffer);
-        glDeleteTextures(colorTextures);
-        glDeleteTextures(viewDepthTextures);
-        glDeleteTextures(filterTextures);
+        for (int texture : colorTextures)
+            glDeleteTextures(texture);
+        for (int texture : viewDepthTextures)
+            glDeleteTextures(texture);
+        for (int texture : filterTextures)
+            glDeleteTextures(texture);
         glDeleteTextures(normalTexture);
         createFramebufferTextures();
         createFramebufferObject();
@@ -859,10 +858,11 @@ public class Tutorial8 {
         glViewport(0, 0, windowWidth / fbSizeScale, windowHeight / fbSizeScale);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glDrawBuffers(renderBuffers[curr]);
-        glClearBufferfv(GL_COLOR, 0, new float[] { 0.98f, 0.99f, 1.0f, 0.0f });
-        glClearBufferfv(GL_COLOR, 1,
-                new float[] { Float.NaN, 0.0f, 0.0f, 0.0f });
-        glClearBufferfv(GL_COLOR, 2, new float[] { 1.0f, 0.0f, 0.0f, 0.0f });
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            glClearBufferfv(GL_COLOR, 0, stack.floats(0.98f, 0.99f, 1.0f, 0.0f));
+            glClearBufferfv(GL_COLOR, 1, stack.floats(Float.NaN, 0.0f, 0.0f, 0.0f));
+            glClearBufferfv(GL_COLOR, 2, stack.floats(1.0f, 0.0f, 0.0f, 0.0f));
+        }
         glBindVertexArray(vaoScene);
         glDrawArrays(GL_TRIANGLES, 0, 6 * 6 * boxes.size());
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -947,14 +947,11 @@ public class Tutorial8 {
             loop();
             if (debugProc != null)
                 debugProc.free();
-            errCallback.free();
-            keyCallback.free();
-            fbCallback.free();
-            cpCallback.free();
-            mbCallback.free();
+            glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
         } finally {
             glfwTerminate();
+            glfwSetErrorCallback(null).free();
         }
     }
 

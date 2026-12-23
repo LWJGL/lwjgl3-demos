@@ -10,6 +10,7 @@ import org.lwjgl.opengl.GLUtil;
 import org.lwjgl.system.*;
 import java.nio.IntBuffer;
 
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.ARBFramebufferObject.*;
@@ -34,9 +35,6 @@ public class MultisampledFboDemo {
     int fbo;
     int samples = 8;
 
-    GLFWErrorCallback errorCallback;
-    GLFWKeyCallback keyCallback;
-    GLFWFramebufferSizeCallback fbCallback;
     Callback debugProc;
 
     void run() {
@@ -46,12 +44,11 @@ public class MultisampledFboDemo {
 
             synchronized (lock) {
                 destroyed = true;
+                glfwFreeCallbacks(window);
                 glfwDestroyWindow(window);
             }
             if (debugProc != null)
                 debugProc.free();
-            keyCallback.free();
-            fbCallback.free();
         } finally {
             glfwTerminate();
             glfwSetErrorCallback(null).free();
@@ -59,7 +56,7 @@ public class MultisampledFboDemo {
     }
 
     void init() {
-        glfwSetErrorCallback(errorCallback = GLFWErrorCallback.createPrint(System.err));
+        glfwSetErrorCallback(GLFWErrorCallback.createPrint(System.err));
         if (!glfwInit())
             throw new IllegalStateException("Unable to initialize GLFW");
 
@@ -72,7 +69,7 @@ public class MultisampledFboDemo {
             throw new AssertionError("Failed to create the GLFW window");
         }
 
-        glfwSetKeyCallback(window, keyCallback = new GLFWKeyCallback() {
+        glfwSetKeyCallback(window, new GLFWKeyCallback() {
             @Override
             public void invoke(long window, int key, int scancode, int action, int mods) {
                 if (action != GLFW_RELEASE)
@@ -84,7 +81,7 @@ public class MultisampledFboDemo {
             }
         });
 
-        glfwSetFramebufferSizeCallback(window, fbCallback = new GLFWFramebufferSizeCallback() {
+        glfwSetFramebufferSizeCallback(window, new GLFWFramebufferSizeCallback() {
             @Override
             public void invoke(long window, int width, int height) {
                 if (width > 0 && height > 0 && (MultisampledFboDemo.this.width != width || MultisampledFboDemo.this.height != height)) {
@@ -101,7 +98,7 @@ public class MultisampledFboDemo {
 
         try (MemoryStack frame = MemoryStack.stackPush()) {
             IntBuffer framebufferSize = frame.mallocInt(2);
-            nglfwGetFramebufferSize(window, memAddress(framebufferSize), memAddress(framebufferSize) + 4);
+            glfwGetFramebufferSize(window, framebufferSize.slice(0, 1), framebufferSize.slice(1, 1));
             width = framebufferSize.get(0);
             height = framebufferSize.get(1);
         }
